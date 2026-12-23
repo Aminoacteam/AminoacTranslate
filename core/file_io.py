@@ -22,6 +22,7 @@ __all__ = [
     "DOCX_SUPPORT",
     "supported_extensions",
     "read_pdf",
+    "read_pdf_pages",
     "read_word",
     "read_text",
     "load_custom_dict",
@@ -29,6 +30,7 @@ __all__ = [
     "export_docx",
     "export_pdf",
     "translate_docx_to_docx",
+    "translate_pdf_to_pdf",
     "process_file",
     "process_file_to_text",
     "batch_translate_files",
@@ -46,20 +48,25 @@ def supported_extensions():
     return exts
 
 
-def read_pdf(file_path: str):
-    """读取 PDF 文件内容。"""
+def read_pdf_pages(file_path: str):
+    """按页读取 PDF 文件内容，返回每页非空文本行的二维列表。"""
     try:
         import pdfplumber
     except ImportError as exc:
         raise RuntimeError("当前环境未安装 pdfplumber，暂不支持 PDF 文件") from exc
 
-    content = []
+    pages = []
     with pdfplumber.open(file_path) as pdf:
         for page in pdf.pages:
             text = page.extract_text()
-            if text:
-                content.extend(text.split("\n"))
-    return [line.strip() for line in content if line.strip()]
+            lines = [line.strip() for line in text.split("\n") if line.strip()] if text else []
+            pages.append(lines)
+    return pages
+
+
+def read_pdf(file_path: str):
+    """读取 PDF 文件内容。"""
+    return [line for lines in read_pdf_pages(file_path) for line in lines]
 
 
 def read_word(file_path: str):
@@ -188,30 +195,74 @@ def _find_cjk_font():
     return next((p for p in candidates if os.path.exists(p)), None)
 
 
-def export_pdf(text: str, output_path: str) -> str:
-    """将译文导出为支持中文与拼音声调的 PDF 文件（需可选依赖 reportlab）。"""
-    try:
-        from reportlab.lib.pagesizes import A4
-        from reportlab.lib.styles import ParagraphStyle
-        from reportlab.lib.units import mm
-        from reportlab.pdfbase import pdfmetrics
-        from reportlab.pdfbase.ttfonts import TTFont
-        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
-    except ImportError as exc:
-        raise RuntimeError(
-            "当前环境未安装 reportlab，暂不支持导出 PDF（可改为导出 TXT/DOCX，或安装 reportlab）"
-        ) from exc
+def _find_latin_font():
+    """查找完整覆盖拼音声调大小写字母（如 Ǎ Ī Ǐ Ǒ Ǔ Ǖ Ǘ Ǚ Ǜ）的拉丁字体。"""
+    candidates = [
+        # Windows
+        r"C:\Windows\Fonts\segoeui.ttf",
+        r"C:\Windows\Fonts\arial.ttf",
+        r"C:\Windows\Fonts\calibri.ttf",
+        # macOS
+        "/Library/Fonts/Arial Unicode.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        # Linux
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    ]
+    return next((p for p in candidates if os.path.exists(p)), None)
 
-    font_name = "Helvetica"
-    font_path = _find_cjk_font()
-    if font_path:
-        font_name = "AminoacCJK"
-        if font_name not in pdfmetrics.getRegisteredFontNames():
-            if font_path.lower().endswith(".ttc"):
-                pdfmetrics.registerFont(TTFont(font_name, font_path, subfontIndex=0))
-            else:
-                pdfmetrics.registerFont(TTFont(font_name, font_path))
 
+def _register_pdf_fonts():
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    cjk_name = "Helvetica"
+    cjk_cmap = None
+    cjk_path = _find_cjk_font()
+    if cjk_path:
+        cjk_name = "AminoacCJK"
+        if cjk_name not in pdfmetrics.getRegisteredFontNames():
+            tt = (
+                TTFont(cjk_name, cjk_path, subfontIndex=0)
+                if cjk_path.lower().endswith(".ttc")
+                else TTFont(cjk_name, cjk_path)
+            )
+            pdfmetrics.registerFont(tt)
+        cjk_cmap = pdfmetrics.getFont(cjk_name).face.charToGlyph
+
+    latin_name = None
+    latin_path = _find_latin_font()
+    if latin_path:
+        latin_name = "AminoacLatin"
+        if latin_name not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont(latin_name, latin_path))
+    return cjk_name, cjk_cmap, latin_name
+
+
+def _escape_pdf_text(text: str, cjk_cmap, latin_name) -> str:
+    """对 HTML 特殊字符转义，并将 CJK 字体缺失的拼音声调字形自动回退至拉丁字体。"""
+    parts = []
+    for ch in text:
+        if ch == "\n":
+            parts.append("<br/>")
+            continue
+        escaped = (
+            "&amp;" if ch == "&" else "&lt;" if ch == "<" else "&gt;" if ch == ">" else ch
+        )
+        if latin_name and cjk_cmap is not None and ord(ch) > 127 and ord(ch) not in cjk_cmap:
+            parts.append(f'<font name="{latin_name}">{escaped}</font>')
+        else:
+            parts.append(escaped)
+    return "".join(parts)
+
+
+def _write_pdf_pages(pages_paragraphs, output_path: str) -> str:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
+
+    cjk_name, cjk_cmap, latin_name = _register_pdf_fonts()
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     doc = SimpleDocTemplate(
         output_path,
@@ -223,32 +274,72 @@ def export_pdf(text: str, output_path: str) -> str:
     )
     style = ParagraphStyle(
         "AminoacBody",
-        fontName=font_name,
+        fontName=cjk_name,
         fontSize=11,
         leading=17,
         wordWrap="CJK",
     )
 
     story = []
-    paragraphs = (text or "").replace("\r\n", "\n").split("\n\n")
-    for para in paragraphs:
-        stripped = para.strip()
-        if not stripped:
+    for page_idx, paragraphs in enumerate(pages_paragraphs):
+        if page_idx > 0:
+            story.append(PageBreak())
+        if not paragraphs:
             story.append(Spacer(1, 6))
             continue
-        safe_html = (
-            stripped.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\n", "<br/>")
-        )
-        story.append(Paragraph(safe_html, style))
-        story.append(Spacer(1, 8))
+        for para in paragraphs:
+            stripped = para.strip()
+            if not stripped:
+                story.append(Spacer(1, 6))
+                continue
+            safe_html = _escape_pdf_text(stripped, cjk_cmap, latin_name)
+            story.append(Paragraph(safe_html, style))
+            story.append(Spacer(1, 8))
 
     if not story:
         story.append(Paragraph("", style))
     doc.build(story)
     return output_path
+
+
+def export_pdf(text: str, output_path: str) -> str:
+    """将译文导出为支持中文与全部拼音声调的 PDF 文件（需可选依赖 reportlab）。"""
+    try:
+        import reportlab  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError(
+            "当前环境未安装 reportlab，暂不支持导出 PDF（可改为导出 TXT/DOCX，或安装 reportlab）"
+        ) from exc
+
+    paragraphs = (text or "").replace("\r\n", "\n").split("\n\n")
+    return _write_pdf_pages([paragraphs], output_path)
+
+
+def translate_pdf_to_pdf(
+    input_path: str, output_path: str, tone_style, custom_dict=None, options=None
+) -> str:
+    """按原 PDF 分页逐页翻译并导出为新 PDF，保留页数与分页结构。"""
+    try:
+        import reportlab  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError(
+            "当前环境未安装 reportlab，暂不支持导出 PDF（可改为导出 TXT/DOCX，或安装 reportlab）"
+        ) from exc
+
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    raw_pages = read_pdf_pages(input_path)
+    translated_pages = []
+    for page_lines in raw_pages:
+        page_paras = []
+        for line in page_lines:
+            if line.strip():
+                segments = split_long_text(line)
+                for segment in segments:
+                    page_paras.append(
+                        detect_and_translate(segment, tone_style, active_dict, options=options)
+                    )
+        translated_pages.append(page_paras)
+    return _write_pdf_pages(translated_pages, output_path)
 
 
 def _replace_paragraph_preserving_style(para, new_text: str):
@@ -320,30 +411,74 @@ def _find_cjk_font():
     return next((p for p in candidates if os.path.exists(p)), None)
 
 
-def export_pdf(text: str, output_path: str) -> str:
-    """将译文导出为支持中文与拼音声调的 PDF 文件（需可选依赖 reportlab）。"""
-    try:
-        from reportlab.lib.pagesizes import A4
-        from reportlab.lib.styles import ParagraphStyle
-        from reportlab.lib.units import mm
-        from reportlab.pdfbase import pdfmetrics
-        from reportlab.pdfbase.ttfonts import TTFont
-        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
-    except ImportError as exc:
-        raise RuntimeError(
-            "当前环境未安装 reportlab，暂不支持导出 PDF（可改为导出 TXT/DOCX，或安装 reportlab）"
-        ) from exc
+def _find_latin_font():
+    """查找完整覆盖拼音声调大小写字母（如 Ǎ Ī Ǐ Ǒ Ǔ Ǖ Ǘ Ǚ Ǜ）的拉丁字体。"""
+    candidates = [
+        # Windows
+        r"C:\Windows\Fonts\segoeui.ttf",
+        r"C:\Windows\Fonts\arial.ttf",
+        r"C:\Windows\Fonts\calibri.ttf",
+        # macOS
+        "/Library/Fonts/Arial Unicode.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        # Linux
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    ]
+    return next((p for p in candidates if os.path.exists(p)), None)
 
-    font_name = "Helvetica"
-    font_path = _find_cjk_font()
-    if font_path:
-        font_name = "AminoacCJK"
-        if font_name not in pdfmetrics.getRegisteredFontNames():
-            if font_path.lower().endswith(".ttc"):
-                pdfmetrics.registerFont(TTFont(font_name, font_path, subfontIndex=0))
-            else:
-                pdfmetrics.registerFont(TTFont(font_name, font_path))
 
+def _register_pdf_fonts():
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    cjk_name = "Helvetica"
+    cjk_cmap = None
+    cjk_path = _find_cjk_font()
+    if cjk_path:
+        cjk_name = "AminoacCJK"
+        if cjk_name not in pdfmetrics.getRegisteredFontNames():
+            tt = (
+                TTFont(cjk_name, cjk_path, subfontIndex=0)
+                if cjk_path.lower().endswith(".ttc")
+                else TTFont(cjk_name, cjk_path)
+            )
+            pdfmetrics.registerFont(tt)
+        cjk_cmap = pdfmetrics.getFont(cjk_name).face.charToGlyph
+
+    latin_name = None
+    latin_path = _find_latin_font()
+    if latin_path:
+        latin_name = "AminoacLatin"
+        if latin_name not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont(latin_name, latin_path))
+    return cjk_name, cjk_cmap, latin_name
+
+
+def _escape_pdf_text(text: str, cjk_cmap, latin_name) -> str:
+    """对 HTML 特殊字符转义，并将 CJK 字体缺失的拼音声调字形自动回退至拉丁字体。"""
+    parts = []
+    for ch in text:
+        if ch == "\n":
+            parts.append("<br/>")
+            continue
+        escaped = (
+            "&amp;" if ch == "&" else "&lt;" if ch == "<" else "&gt;" if ch == ">" else ch
+        )
+        if latin_name and cjk_cmap is not None and ord(ch) > 127 and ord(ch) not in cjk_cmap:
+            parts.append(f'<font name="{latin_name}">{escaped}</font>')
+        else:
+            parts.append(escaped)
+    return "".join(parts)
+
+
+def _write_pdf_pages(pages_paragraphs, output_path: str) -> str:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
+
+    cjk_name, cjk_cmap, latin_name = _register_pdf_fonts()
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     doc = SimpleDocTemplate(
         output_path,
@@ -355,32 +490,72 @@ def export_pdf(text: str, output_path: str) -> str:
     )
     style = ParagraphStyle(
         "AminoacBody",
-        fontName=font_name,
+        fontName=cjk_name,
         fontSize=11,
         leading=17,
         wordWrap="CJK",
     )
 
     story = []
-    paragraphs = (text or "").replace("\r\n", "\n").split("\n\n")
-    for para in paragraphs:
-        stripped = para.strip()
-        if not stripped:
+    for page_idx, paragraphs in enumerate(pages_paragraphs):
+        if page_idx > 0:
+            story.append(PageBreak())
+        if not paragraphs:
             story.append(Spacer(1, 6))
             continue
-        safe_html = (
-            stripped.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\n", "<br/>")
-        )
-        story.append(Paragraph(safe_html, style))
-        story.append(Spacer(1, 8))
+        for para in paragraphs:
+            stripped = para.strip()
+            if not stripped:
+                story.append(Spacer(1, 6))
+                continue
+            safe_html = _escape_pdf_text(stripped, cjk_cmap, latin_name)
+            story.append(Paragraph(safe_html, style))
+            story.append(Spacer(1, 8))
 
     if not story:
         story.append(Paragraph("", style))
     doc.build(story)
     return output_path
+
+
+def export_pdf(text: str, output_path: str) -> str:
+    """将译文导出为支持中文与全部拼音声调的 PDF 文件（需可选依赖 reportlab）。"""
+    try:
+        import reportlab  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError(
+            "当前环境未安装 reportlab，暂不支持导出 PDF（可改为导出 TXT/DOCX，或安装 reportlab）"
+        ) from exc
+
+    paragraphs = (text or "").replace("\r\n", "\n").split("\n\n")
+    return _write_pdf_pages([paragraphs], output_path)
+
+
+def translate_pdf_to_pdf(
+    input_path: str, output_path: str, tone_style, custom_dict=None, options=None
+) -> str:
+    """按原 PDF 分页逐页翻译并导出为新 PDF，保留页数与分页结构。"""
+    try:
+        import reportlab  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError(
+            "当前环境未安装 reportlab，暂不支持导出 PDF（可改为导出 TXT/DOCX，或安装 reportlab）"
+        ) from exc
+
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    raw_pages = read_pdf_pages(input_path)
+    translated_pages = []
+    for page_lines in raw_pages:
+        page_paras = []
+        for line in page_lines:
+            if line.strip():
+                segments = split_long_text(line)
+                for segment in segments:
+                    page_paras.append(
+                        detect_and_translate(segment, tone_style, active_dict, options=options)
+                    )
+        translated_pages.append(page_paras)
+    return _write_pdf_pages(translated_pages, output_path)
 
 
 def _read_raw_text(file_path: str) -> str:
@@ -473,10 +648,9 @@ def batch_translate_files(
                 )
             elif ext == "pdf" and PDF_EXPORT_SUPPORT:
                 dst_path = _unique_output_path(output_dir, stem, "pdf", used_paths)
-                text = process_file_to_text(
-                    src_path, tone_style, custom_dict=custom_dict, options=options
+                translate_pdf_to_pdf(
+                    src_path, dst_path, tone_style, custom_dict=custom_dict, options=options
                 )
-                export_pdf(text, dst_path)
             elif is_subtitle_file(src_path):
                 dst_path = _unique_output_path(output_dir, stem, ext, used_paths)
                 text = process_file_to_text(

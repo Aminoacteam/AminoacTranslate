@@ -28,6 +28,7 @@ from core.file_io import (
     process_file_to_text,
     supported_extensions,
     translate_docx_to_docx,
+    translate_pdf_to_pdf,
 )
 from core.history import HISTORY_DIR
 from core.mobile_audio import play_with_flet_audio
@@ -531,7 +532,17 @@ def main(page: ft.Page):
                 else:
                     await asyncio.to_thread(export_docx, content, save_path)
             elif save_ext == ".pdf":
-                await asyncio.to_thread(export_pdf, content, save_path)
+                if src_path and os.path.exists(src_path) and src_path.lower().endswith(".pdf"):
+                    await asyncio.to_thread(
+                        translate_pdf_to_pdf,
+                        src_path,
+                        save_path,
+                        current_style(),
+                        None,
+                        dict(translation_options),
+                    )
+                else:
+                    await asyncio.to_thread(export_pdf, content, save_path)
             else:
                 with open(save_path, "w", encoding="utf-8") as f:
                     f.write(content + ("\n" if save_ext in (".srt", ".vtt") else ""))

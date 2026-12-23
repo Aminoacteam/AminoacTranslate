@@ -23,6 +23,7 @@ from core.file_io import (
     read_word,
     supported_extensions,
     translate_docx_to_docx,
+    translate_pdf_to_pdf,
 )
 from core.history import (
     HistoryRecord,
@@ -223,14 +224,24 @@ class TestFileIO(unittest.TestCase):
 
     @unittest.skipUnless(PDF_SUPPORT and PDF_EXPORT_SUPPORT, "pdfplumber or reportlab not installed")
     def test_export_pdf_roundtrip_cjk_and_tones(self):
+        import pdfplumber
+
         with tempfile.TemporaryDirectory() as td:
             pdf_out = os.path.join(td, "exported.pdf")
-            export_pdf("阿米诺斯语测试。\n\nÈijìhs oǎhǐn！", pdf_out)
+            # 覆盖 msyh.ttc 缺失的大写带声调字符 Ǎ Ī Ǐ Ǒ Ǔ Ǖ Ǘ Ǚ Ǜ
+            export_pdf("阿米诺斯语测试。\n\nǍmnàul Ī Ǐ Ǒ Ǔ Ǖ Ǘ Ǚ Ǜ Èijìhs oǎhǐn！", pdf_out)
             self.assertTrue(os.path.exists(pdf_out))
             self.assertGreater(os.path.getsize(pdf_out), 1000)
             extracted = read_pdf(pdf_out)
             self.assertTrue(any("阿米诺斯" in line for line in extracted), extracted)
-            self.assertTrue(any("Èijìhs" in line for line in extracted), extracted)
+            self.assertTrue(any("Ǎmnàul" in line for line in extracted), extracted)
+
+            # 按页翻译应保留原 PDF 分页数（sample_zh.pdf 为 2 页）
+            src_pdf = os.path.join(PROJECT_ROOT, "tests", "fixtures", "sample_zh.pdf")
+            paged_out = os.path.join(td, "paged.pdf")
+            translate_pdf_to_pdf(src_pdf, paged_out, TONE_STYLES[0], options={"keep_ascii": True})
+            with pdfplumber.open(paged_out) as pdf:
+                self.assertEqual(len(pdf.pages), 2)
 
     def test_batch_translate_files_mixed_and_partial_failure(self):
         with tempfile.TemporaryDirectory() as td:
