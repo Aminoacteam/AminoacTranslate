@@ -21,6 +21,7 @@
 - 新增批量翻译结果一键打包 ZIP（`create_zip_from_files()`）
 - 新增历史记录置顶/收藏（`HistoryRecord.pinned` 与 `prune_history()`），置顶项排在最前且不受上限裁剪与清空影响
 - 停止维护 Tkinter 版本（CI 移除 Tkinter EXE 构建步骤，仅保留源码存档）并明确 Android 音频两条落地路线（离线 `pyjnius` + Python 3.12 / 在线 `gTTS` + `flet-audio`）
+- 启用 Android 音频方案 A：`pyproject.toml` 添加 `flet-audio>=0.85.3` 与 `pyjnius; sys_platform == 'android'`；`core/mobile_audio.py` 新增 `_resolve_android_context()`（兼容 `PythonActivity.mActivity` 与 `ActivityThread.currentApplication()` 回退）
 
 ## 更新日志 （2026-12-23）
 - 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口

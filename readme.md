@@ -93,9 +93,11 @@ python -m unittest discover -s tests -v
 
 - **Windows EXE**：通过 `flet pack`（基于 PyInstaller）与 `assets/icon.ico` 构建 `AminoacTranslate-Flet.exe`（Tkinter 版已停止 CI 构建）。
 - **macOS 应用**：在 macOS 或 CI 的 `build-macos`（`macos-15`）上通过 `flet pack` + `assets/icon.icns` 构建 `.app` 并压缩为 `.zip`。
-- **Android APK 与音频路线**：仅 Flet 版可通过 `flet build apk`（`arm64-v8a`）打包。`pyproject.toml` 默认核心依赖保持纯 Python 精简集（`flet`、`pypinyin`、`jieba`、`charset-normalizer`），并通过 `tool.flet.source_packages = ["jieba"]` 支持源码包。Android 音频提供两条清晰路线：
-  - **路线 A（推荐，离线真倒放）**：`pyjnius`（调用系统 `android.speech.tts.TextToSpeech`）+ 纯 stdlib `reverse_wav_file()` + `flet-audio`（播放倒放 WAV）。因 `pyjnius` 二进制兼容性，建议打包时固定 **Python 3.12**（`flet build apk --python-version 3.12` 或 `requires-python = ">=3.12,<3.13"`）。
-  - **路线 B（零原生桥接，在线原音）**：安装 `[project.optional-dependencies].mobile-audio`（`flet-audio` + 纯 Python `gTTS`），直接兼容 Python 3.14，但需联网且仅支持原音 MP3 播放/导出。
+- **Android APK 与音频路线（已启用方案 A）**：仅 Flet 版可通过 `flet build apk`（`arm64-v8a`）打包。`pyproject.toml` 已内置 **方案 A（离线真倒放）** 依赖：
+  - `flet-audio>=0.85.3`：用于原生播放倒放后的 WAV 文件
+  - `pyjnius; sys_platform == 'android'`：调用系统离线 `android.speech.tts.TextToSpeech`（优先 `PythonActivity.mActivity`，回退 `ActivityThread.currentApplication()`），配合纯标准库 `reverse_wav_file()` 实现离线倒放朗读与 WAV 导出
+  - `tool.flet.source_packages = ["jieba"]`：支持无 wheel 的纯 Python 源码包
+  - 如需在线原音备选，可额外安装 `[project.optional-dependencies].mobile-online`（`gTTS`）
 - **Android 正式签名**：CI 通过 GitHub Secrets 自动签名（未配置时自动回退 debug 签名）。本地用 JDK 生成密钥（**切勿提交到仓库**）：
 
   ```bash

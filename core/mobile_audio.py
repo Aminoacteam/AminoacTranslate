@@ -68,15 +68,33 @@ def reverse_wav_file(input_path: str, output_path: str) -> str:
     return output_path
 
 
+def _resolve_android_context():
+    """获取 Android Context：优先 PythonActivity.mActivity，回退 ActivityThread.currentApplication()。"""
+    from jnius import autoclass, cast  # type: ignore
+
+    try:
+        PythonActivity = autoclass("org.kivy.android.PythonActivity")
+        activity = PythonActivity.mActivity
+        if activity is not None:
+            return cast("android.content.Context", activity)
+    except Exception:
+        pass
+
+    ActivityThread = autoclass("android.app.ActivityThread")
+    app = ActivityThread.currentApplication()
+    if app is None:
+        raise RuntimeError("无法获取 Android Context")
+    return app.getApplicationContext()
+
+
 def _get_android_tts_instance(rate: int = 160):
     """通过 pyjnius 获取 Android 系统 TextToSpeech 实例并设置中文与语速。"""
     from jnius import autoclass  # type: ignore
 
-    PythonActivity = autoclass("org.kivy.android.PythonActivity")
     Locale = autoclass("java.util.Locale")
     TextToSpeech = autoclass("android.speech.tts.TextToSpeech")
 
-    context = PythonActivity.mActivity
+    context = _resolve_android_context()
     tts = TextToSpeech(context, None)
     # 等待引擎初始化（最多 3 秒）
     for _ in range(30):

@@ -5,9 +5,11 @@ description = "阿弥诺斯语翻译器（Flet 跨平台版核心依赖，移动
 requires-python = ">=3.10"
 dependencies = [
     "flet>=0.85.3",
+    "flet-audio>=0.85.3",
     "pypinyin==0.48.0",
     "jieba==0.42.1",
     "charset-normalizer>=3.3.0",
+    "pyjnius; sys_platform == 'android'",
 ]
 
 [project.optional-dependencies]
@@ -21,8 +23,7 @@ desktop = [
     "playsound==1.2.2",
     "pywin32>=300; sys_platform == 'win32'",
 ]
-mobile-audio = [
-    "flet-audio>=0.85.3",
+mobile-online = [
     "gTTS>=2.5.0",
 ]
 

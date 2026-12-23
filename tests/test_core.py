@@ -379,6 +379,12 @@ class TestPlatformCompatibility(unittest.TestCase):
         self.assertEqual(APP_VERSION, match.group(1))
         self.assertEqual(read_app_version(os.path.join(PROJECT_ROOT, "nonexistent.toml")), APP_VERSION)
 
+    def test_pyproject_declares_android_scheme_a_deps(self):
+        with open(os.path.join(PROJECT_ROOT, "pyproject.toml"), "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("flet-audio", text)
+        self.assertIn("pyjnius; sys_platform == 'android'", text)
+
     def test_audio_helpers_safe_signature(self):
         from core.audio import get_audio_backend, list_tts_voices, synthesize_audio
 
