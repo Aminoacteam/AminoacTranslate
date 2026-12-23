@@ -9,7 +9,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import core.history as history_mod
-from core.file_io import process_file
+from core.file_io import process_file, supported_extensions
 from core.history import HistoryRecord, load_history, save_history
 from core.translate import (
     TONE_STYLES,
@@ -107,6 +107,27 @@ class TestHistory(unittest.TestCase):
             finally:
                 history_mod.HISTORY_DIR = orig_dir
                 history_mod.HISTORY_FILE = orig_file
+
+    def test_resolve_history_dir_uses_flet_storage(self):
+        orig_env = os.environ.get("FLET_APP_STORAGE_DATA")
+        try:
+            os.environ["FLET_APP_STORAGE_DATA"] = "/tmp/flet_storage_test"
+            self.assertEqual(history_mod._resolve_history_dir(), "/tmp/flet_storage_test")
+        finally:
+            if orig_env is None:
+                os.environ.pop("FLET_APP_STORAGE_DATA", None)
+            else:
+                os.environ["FLET_APP_STORAGE_DATA"] = orig_env
+
+
+class TestPlatformCompatibility(unittest.TestCase):
+    def test_supported_extensions_always_includes_txt(self):
+        self.assertIn("txt", supported_extensions())
+
+    def test_audio_module_imports_cleanly_without_desktop_deps(self):
+        import core.audio as audio_mod
+
+        self.assertIsInstance(audio_mod.TTS_AVAILABLE, bool)
 
 
 if __name__ == "__main__":

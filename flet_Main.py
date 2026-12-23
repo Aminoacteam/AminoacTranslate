@@ -5,15 +5,14 @@ import sys
 import threading
 
 import flet as ft
-import pyperclip
 
 # 确保项目根目录可被导入
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from core.audio import speak_text_in_thread
-from core.file_io import process_file
+from core.audio import TTS_AVAILABLE, speak_text_in_thread
+from core.file_io import process_file, supported_extensions
 from core.history import HISTORY_DIR, HistoryRecord, load_history, save_history
 from core.translate import TONE_STYLES, detect_and_translate
 
@@ -35,15 +34,25 @@ def _preview(text: str, limit: int = 40) -> str:
 
 
 def main(page: ft.Page):
-    # 窗口与主题配置
+    # 平台判定与窗口/主题配置
+    is_mobile = getattr(page, "platform", None) in (
+        ft.PagePlatform.ANDROID,
+        ft.PagePlatform.IOS,
+        ft.PagePlatform.ANDROID_TV,
+    )
+    allowed_exts = supported_extensions()
+    ext_label = " / ".join(ext.upper() for ext in allowed_exts)
+    tts_enabled = TTS_AVAILABLE and not is_mobile
+
     page.title = "AminoacTranslate V2.3"
-    page.window.width = 1100
-    page.window.height = 800
-    page.window.min_width = 900
-    page.window.min_height = 640
+    if not is_mobile:
+        page.window.width = 1100
+        page.window.height = 800
+        page.window.min_width = 900
+        page.window.min_height = 640
     page.bgcolor = BG_COLOR
     page.theme_mode = ft.ThemeMode.LIGHT
-    page.padding = 28
+    page.padding = 14 if is_mobile else 28
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
 
     style_map = {style.name: style for style in TONE_STYLES}
@@ -99,11 +108,13 @@ def main(page: ft.Page):
             return
         try:
             await page.clipboard.set(text)
-        except Exception:
+        except Exception as clip_exc:
             try:
+                import pyperclip
+
                 pyperclip.copy(text)
-            except Exception as exc:
-                notify(f"复制失败：{exc}", is_error=True)
+            except Exception:
+                notify(f"复制失败：{clip_exc}", is_error=True)
                 return
         notify(ok_message)
 
@@ -127,28 +138,28 @@ def main(page: ft.Page):
 
     input_field = ft.TextField(
         multiline=True,
-        min_lines=10,
-        max_lines=16,
+        min_lines=5 if is_mobile else 10,
+        max_lines=10 if is_mobile else 16,
         expand=True,
-        autofocus=True,
+        autofocus=not is_mobile,
         border=ft.InputBorder.NONE,
         filled=False,
-        hint_text="输入中文内容，或点击左下角导入 PDF / DOCX / TXT 文档...",
-        text_size=17,
+        hint_text=f"输入中文内容，或点击左下角导入 {ext_label} 文档...",
+        text_size=16 if is_mobile else 17,
         color=TEXT_COLOR,
         on_change=on_input_change,
     )
 
     output_field = ft.TextField(
         multiline=True,
-        min_lines=10,
-        max_lines=16,
+        min_lines=5 if is_mobile else 10,
+        max_lines=10 if is_mobile else 16,
         expand=True,
         read_only=True,
         border=ft.InputBorder.NONE,
         filled=False,
         hint_text="翻译结果",
-        text_size=17,
+        text_size=16 if is_mobile else 17,
         color=PRIMARY_COLOR,
     )
 
@@ -213,7 +224,7 @@ def main(page: ft.Page):
         files = await file_picker.pick_files(
             dialog_title="选择要翻译的文档",
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf", "docx", "txt"],
+            allowed_extensions=allowed_exts,
             allow_multiple=False,
         )
         if not files:
@@ -261,6 +272,9 @@ def main(page: ft.Page):
 
     async def speak_click(e):
         nonlocal is_speaking
+        if not tts_enabled:
+            notify("当前平台/环境暂不支持倒放朗读")
+            return
         text = (input_field.value or "").strip() or (output_field.value or "").strip()
         if not text:
             notify("没有可朗读的内容")
@@ -290,8 +304,9 @@ def main(page: ft.Page):
 
     speak_button = ft.IconButton(
         icon=ft.Icons.VOLUME_UP,
-        icon_color=MUTED_TEXT_COLOR,
-        tooltip="倒放朗读（将原文语音倒放）",
+        icon_color=MUTED_TEXT_COLOR if tts_enabled else "#BDBDBD",
+        tooltip="倒放朗读（将原文语音倒放）" if tts_enabled else "当前平台暂不支持倒放朗读",
+        disabled=not tts_enabled,
         on_click=speak_click,
     )
 
@@ -422,7 +437,7 @@ def main(page: ft.Page):
                         ft.IconButton(
                             icon=ft.Icons.UPLOAD_FILE,
                             icon_color=MUTED_TEXT_COLOR,
-                            tooltip="导入并翻译文档 (PDF / DOCX / TXT)",
+                            tooltip=f"导入并翻译文档 ({ext_label})",
                             on_click=translate_file_click,
                         ),
                         ft.IconButton(
@@ -499,15 +514,27 @@ def main(page: ft.Page):
         bgcolor=SURFACE_COLOR,
         border=ft.Border.all(1, BORDER_COLOR),
         border_radius=12,
-        height=370,
-        content=ft.Row(
-            [
-                source_pane,
-                ft.VerticalDivider(width=1, color=BORDER_COLOR),
-                target_pane,
-            ],
-            spacing=0,
-            expand=True,
+        height=440 if is_mobile else 370,
+        content=(
+            ft.Column(
+                [
+                    source_pane,
+                    ft.Divider(height=1, color=BORDER_COLOR),
+                    target_pane,
+                ],
+                spacing=0,
+                expand=True,
+            )
+            if is_mobile
+            else ft.Row(
+                [
+                    source_pane,
+                    ft.VerticalDivider(width=1, color=BORDER_COLOR),
+                    target_pane,
+                ],
+                spacing=0,
+                expand=True,
+            )
         ),
     )
 
@@ -541,20 +568,19 @@ def main(page: ft.Page):
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
-    page.add(
-        ft.Column(
-            [
-                header,
-                translation_card,
-                ft.Container(height=6),
-                history_header,
-                ft.Container(content=history_view, expand=True),
-            ],
-            spacing=12,
-            width=1020,
-            expand=True,
-        )
+    root_layout = ft.Column(
+        [
+            header,
+            translation_card,
+            ft.Container(height=6),
+            history_header,
+            ft.Container(content=history_view, expand=True),
+        ],
+        spacing=10 if is_mobile else 12,
+        width=None if is_mobile else 1020,
+        expand=True,
     )
+    page.add(ft.SafeArea(root_layout, expand=True) if is_mobile else root_layout)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,53 @@
+[project]
+name = "aminoactranslate"
+version = "2.3.0"
+description = "阿弥诺斯语翻译器（Flet 跨平台版核心依赖，移动端不含 Windows 专属库）"
+requires-python = ">=3.10"
+dependencies = [
+    "flet>=0.85.3",
+    "pypinyin==0.48.0",
+    "jieba==0.42.1",
+    "charset-normalizer>=3.3.0",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "flet-desktop>=0.85.3",
+    "pdfplumber==0.9.0",
+    "python-docx==1.1.0",
+    "pyperclip==1.8.2",
+    "pyttsx3==2.90",
+    "pydub==0.25.1",
+    "playsound==1.2.2",
+    "pywin32>=300; sys_platform == 'win32'",
+]
+
+[tool.flet]
+org = "com.aminoacteam"
+product = "AminoacTranslate"
+company = "Aminoacteam"
+copyright = "Copyright (C) 2026 Aminoacteam"
+
+[tool.flet.app]
+path = "."
+module = "flet_Main"
+exclude = [
+    ".git",
+    ".github",
+    ".vscode",
+    "Aminoac/Libs",
+    "Aminoac/main.py",
+    "Aminoac/check.py",
+    "Aminoac/requirements.txt",
+    "gui",
+    "tests",
+    "output",
+    "build",
+    "dist",
+    "readme.md",
+    "updated.md",
+    "LICENSE",
+]
+
+[tool.flet.android]
+split_per_abi = false

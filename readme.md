@@ -35,7 +35,8 @@ AminoacTranslate/
 │   └── main_window.py        # Tkinter 主界面
 ├── tests/
 │   └── test_core.py          # 核心模块单元测试（unittest / pytest）
-├── .github/workflows/ci.yml  # 测试与 Windows EXE 打包工作流
+├── pyproject.toml            # Flet 打包与移动端依赖拆分配置
+├── .github/workflows/ci.yml  # 测试、Windows EXE 与 Android APK 打包工作流
 ├── updated.md                # 更新日志
 ├── readme.md                 # 项目说明
 └── LICENSE                   # 开源协议
@@ -77,7 +78,7 @@ python -m unittest discover -s tests -v
   - **Flet 版**：使用 `flet pack`（基于 PyInstaller）或 `flet build windows`（基于 Flutter SDK）。
   - **Tkinter 版**：使用 PyInstaller 打包 `Aminoac/main.py`。
   - 仓库已内置 `.github/workflows/ci.yml`，可在 GitHub Actions 中手动触发或打 `v*` 标签自动构建 Windows 可执行文件产物。
-- **Android APK**：**仅 Flet 版**可通过 `flet build apk` 打包，但需先完成移动端依赖拆分与适配（如排除 Windows 专用的 `pywin32` / `pyttsx3` / `winsound`，将音频与文档原生库替换为 Android 兼容方案）。
+- **Android APK**：**仅 Flet 版**可通过 `flet build apk` 打包。已完成移动端依赖拆分（`pyproject.toml` 核心依赖仅保留纯 Python 包：`flet`、`pypinyin`、`jieba`、`charset-normalizer`），并对 PDF/DOCX、`pyperclip` 及 TTS/音频依赖做了条件/延迟导入；移动端默认支持纯文本与 `.txt` 翻译、历史记录（写入 `FLET_APP_STORAGE_DATA`）及竖屏自适应布局，`.github/workflows/ci.yml` 已内置 `build-android` 任务（手动触发或打 `v*` 标签运行）。
 
 ## 📝 注意事项
 

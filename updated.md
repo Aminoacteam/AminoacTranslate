@@ -8,6 +8,7 @@
 - 清理冗余/空文件与临时缓存，取消追踪 `Aminoac/Libs/` 并新增 `.gitignore`
 - 对齐 `Aminoac/requirements.txt` 与 `Aminoac/check.py`
 - 新增 `tests/test_core.py` 单元测试与 GitHub Actions CI/Windows 打包工作流
+- 拆分移动端依赖（新增 `pyproject.toml`，对 PDF/DOCX/TTS/`pyperclip` 改为可选导入），适配 Flet 移动端竖屏布局与 `FLET_APP_STORAGE_DATA` 存储路径，并在 CI 中新增 `build-android`（APK）构建任务
 
 ## 更新日志 （2026-07-11）
 - 添加虚拟环境
