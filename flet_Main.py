@@ -865,7 +865,7 @@ def main(page: ft.Page):
                     [
                         ft.Icon(ft.Icons.INFO_OUTLINE, size=18, color="#D97706"),
                         ft.Text(
-                            "网页版提示：请勿使用 TTS 语音朗读/音频导出、PDF/DOCX 导入导出与本地批量目录翻译；历史与设置仅在当前会话有效。",
+                            "网页版提示：请勿使用 TTS 语音朗读/音频导出、PDF/DOCX 导入导出与本地批量目录翻译；分词采用轻量词典最长匹配，历史与设置仅在当前会话有效。",
                             size=12,
                             color="#92400E" if not state["is_dark"] else "#FCD34D",
                             expand=True,

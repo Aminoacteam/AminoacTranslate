@@ -5,7 +5,10 @@ import re
 import sys
 import unicodedata
 
-import jieba
+try:
+    import jieba
+except ImportError:
+    jieba = None
 from pypinyin import Style, pinyin
 
 # Determine project root (AminoacTranslate)
@@ -58,9 +61,10 @@ def load_custom_dict(file_path=None):
                 data = json.load(f)
             if not isinstance(data, dict):
                 return {}
-            for word in data.keys():
-                if isinstance(word, str) and word.strip():
-                    jieba.add_word(word)
+            if jieba is not None:
+                for word in data.keys():
+                    if isinstance(word, str) and word.strip():
+                        jieba.add_word(word)
             return data
         return {}
     except Exception:
@@ -85,16 +89,18 @@ def save_custom_dict(custom_dict: dict, file_path=None) -> str:
     # 仅在修改默认词典路径时原地同步全局 CUSTOM_TRANSLATION_DICT
     if file_path is None:
         removed_words = set(CUSTOM_TRANSLATION_DICT.keys()) - set(cleaned.keys())
-        for word in removed_words:
-            try:
-                jieba.del_word(word)
-            except Exception:
-                pass
+        if jieba is not None:
+            for word in removed_words:
+                try:
+                    jieba.del_word(word)
+                except Exception:
+                    pass
         CUSTOM_TRANSLATION_DICT.clear()
         CUSTOM_TRANSLATION_DICT.update(cleaned)
 
-    for word in cleaned.keys():
-        jieba.add_word(word)
+    if jieba is not None:
+        for word in cleaned.keys():
+            jieba.add_word(word)
     return target
 
 
@@ -303,6 +309,65 @@ def _capitalize_sentences(text: str) -> str:
     return "".join(chars)
 
 
+_SINGLE_PUNCT_CHAR_RE = re.compile(
+    r"^[，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·\-]$"
+)
+_SINGLE_ASCII_CHAR_RE = re.compile(r"^[A-Za-z0-9_@#%&+\-*/=<>'\"`~^|]$")
+
+
+def _fallback_cut(text: str, active_dict: dict):
+    """无 jieba 环境（如 Pyodide Web 版）下的纯 Python 分词：优先按自定义词典最长匹配。"""
+    sorted_keys = sorted(
+        (k for k in active_dict.keys() if isinstance(k, str) and k),
+        key=len,
+        reverse=True,
+    )
+    tokens = []
+    i = 0
+    length = len(text)
+    while i < length:
+        matched = None
+        for key in sorted_keys:
+            if text.startswith(key, i):
+                matched = key
+                break
+        if matched is not None:
+            tokens.append(matched)
+            i += len(matched)
+            continue
+
+        ch = text[i]
+        if ch.isspace():
+            end = i + 1
+            while end < length and text[end].isspace():
+                end += 1
+            tokens.append(text[i:end])
+            i = end
+        elif _SINGLE_PUNCT_CHAR_RE.match(ch):
+            end = i + 1
+            while end < length and _SINGLE_PUNCT_CHAR_RE.match(text[end]):
+                end += 1
+            tokens.append(text[i:end])
+            i = end
+        elif _SINGLE_ASCII_CHAR_RE.match(ch):
+            end = i + 1
+            while end < length and _SINGLE_ASCII_CHAR_RE.match(text[end]):
+                end += 1
+            tokens.append(text[i:end])
+            i = end
+        else:
+            tokens.append(ch)
+            i += 1
+    return tokens
+
+
+def _cut_words(text: str, active_dict=None):
+    """统一分词入口：有 jieba 时使用 jieba.cut，否则回退纯 Python 词典最长匹配。"""
+    if jieba is not None:
+        return list(jieba.cut(text, cut_all=False))
+    return _fallback_cut(text, CUSTOM_TRANSLATION_DICT if active_dict is None else active_dict)
+
+
 def reverse_pinyin_translation(
     chinese_text: str, tone_style: ToneStyle, custom_dict=None, options=None
 ) -> str:
@@ -313,7 +378,7 @@ def reverse_pinyin_translation(
     if chinese_text in active_dict:
         return str(active_dict[chinese_text])
 
-    words = [w for w in jieba.cut(chinese_text, cut_all=False) if w.strip()]
+    words = [w for w in _cut_words(chinese_text, active_dict) if w.strip()]
     translated_parts = [
         _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
         for word in words
@@ -347,7 +412,7 @@ def translate_with_punctuation(
         else:
             content, delimiter = sentence, ""
 
-        words = [w for w in jieba.cut(content) if w != ""]
+        words = [w for w in _cut_words(content, active_dict) if w != ""]
         ordered_words = words[::-1] if opts["reverse_word_order"] else words
         tokens = [
             _swap_paired_brackets(
@@ -414,7 +479,7 @@ def translate_breakdown(
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
 
     rows = []
-    for word in jieba.cut(text.strip()):
+    for word in _cut_words(text.strip(), active_dict):
         if not word or word.isspace():
             continue
         if word in active_dict:
