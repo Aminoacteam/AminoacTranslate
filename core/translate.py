@@ -106,9 +106,24 @@ def reload_custom_dict(file_path=None) -> dict:
         return CUSTOM_TRANSLATION_DICT
     return fresh
 
+DEFAULT_TRANSLATION_OPTIONS = {
+    "reverse_word_order": True,
+    "reverse_sentence_order": True,
+    "keep_ascii": False,
+    "auto_capitalize": True,
+}
+
 _PUNCT_ONLY_RE = re.compile(r"^[\s，,。\.！!？?；;：:、（）()\[\]【】“”\"'‘’—…·\-]+$")
+_ASCII_ONLY_RE = re.compile(r"^[A-Za-z0-9_@#%&+\-*/=<>'\"`~^|]+$")
 _SENTENCE_SPLIT_RE = re.compile(r"[^。！？!?\n]+(?:[。！？!?]+|$)")
 _SENTENCE_TAIL_RE = re.compile(r"^(.*?)([。！？!?]*)$")
+
+
+def _normalize_options(options=None) -> dict:
+    merged = dict(DEFAULT_TRANSLATION_OPTIONS)
+    if options:
+        merged.update(options)
+    return merged
 
 
 def clean_pinyin(pinyin_str: str, style: ToneStyle) -> str:
@@ -129,11 +144,13 @@ def clean_pinyin(pinyin_str: str, style: ToneStyle) -> str:
     return pinyin_str.replace("ü", "v")
 
 
-def _translate_token(word: str, tone_style: ToneStyle, custom_dict: dict) -> str:
-    """翻译单个分词：自定义词典直接命中返回，标点原样保留，其余转拼音并倒序。"""
+def _translate_token(word: str, tone_style: ToneStyle, custom_dict: dict, keep_ascii: bool = False) -> str:
+    """翻译单个分词：自定义词典直接命中返回，标点（及可选英文/数字）原样保留，其余转拼音并倒序。"""
     if word in custom_dict:
         return str(custom_dict[word])
     if _PUNCT_ONLY_RE.match(word):
+        return word
+    if keep_ascii and _ASCII_ONLY_RE.match(word):
         return word
     pys = pinyin(word, style=tone_style.pypinyin_style)
     py_str = "".join(p[0] for p in pys)
@@ -155,28 +172,41 @@ def _capitalize_sentences(text: str) -> str:
     return "".join(chars)
 
 
-def reverse_pinyin_translation(chinese_text: str, tone_style: ToneStyle, custom_dict=None) -> str:
+def reverse_pinyin_translation(
+    chinese_text: str, tone_style: ToneStyle, custom_dict=None, options=None
+) -> str:
     if not chinese_text:
         return ""
+    opts = _normalize_options(options)
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     if chinese_text in active_dict:
         return str(active_dict[chinese_text])
 
     words = [w for w in jieba.cut(chinese_text, cut_all=False) if w.strip()]
-    translated_parts = [_translate_token(word, tone_style, active_dict) for word in words]
-    out = " ".join(translated_parts[::-1]).strip()
-    return out[0].upper() + out[1:] if out else ""
+    translated_parts = [
+        _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
+        for word in words
+    ]
+    if opts["reverse_word_order"]:
+        translated_parts.reverse()
+    out = " ".join(translated_parts).strip()
+    if opts["auto_capitalize"] and out:
+        return out[0].upper() + out[1:]
+    return out
 
 
-def translate_with_punctuation(text: str, tone_style: ToneStyle, custom_dict=None) -> str:
+def translate_with_punctuation(
+    text: str, tone_style: ToneStyle, custom_dict=None, options=None
+) -> str:
     if not text or not text.strip():
         return ""
+    opts = _normalize_options(options)
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
 
     matches = _SENTENCE_SPLIT_RE.findall(text)
     sentences = [match.strip() for match in matches if match.strip()]
     if not sentences:
-        return reverse_pinyin_translation(text.strip(), tone_style, active_dict)
+        return reverse_pinyin_translation(text.strip(), tone_style, active_dict, options=opts)
 
     processed_sentences = []
     for sentence in sentences:
@@ -187,29 +217,34 @@ def translate_with_punctuation(text: str, tone_style: ToneStyle, custom_dict=Non
             content, delimiter = sentence, ""
 
         words = [w for w in jieba.cut(content) if w != ""]
-        reversed_tokens = [
-            _translate_token(word, tone_style, active_dict)
-            for word in words[::-1]
+        ordered_words = words[::-1] if opts["reverse_word_order"] else words
+        tokens = [
+            _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
+            for word in ordered_words
             if not word.isspace()
         ]
         # 避免标点前出现多余空格
         parts = []
-        for tok in reversed_tokens:
+        for tok in tokens:
             if not parts:
                 parts.append(tok)
             elif _PUNCT_ONLY_RE.match(tok):
                 parts.append(tok)
             else:
                 parts.append(" " + tok)
-        reversed_sentence = "".join(parts).strip()
-        processed_sentences.append(reversed_sentence + delimiter)
+        sentence_text = "".join(parts).strip()
+        processed_sentences.append(sentence_text + delimiter)
 
-    processed_sentences.reverse()
+    if opts["reverse_sentence_order"]:
+        processed_sentences.reverse()
     result = " ".join(s for s in processed_sentences if s).strip()
-    return _capitalize_sentences(result)
+    return _capitalize_sentences(result) if opts["auto_capitalize"] else result
 
 
-def translate_paragraphs(text: str, tone_style: ToneStyle, custom_dict=None) -> str:
+def translate_paragraphs(
+    text: str, tone_style: ToneStyle, custom_dict=None, options=None
+) -> str:
+    opts = _normalize_options(options)
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     paragraphs = text.split("\n")
     translated_paragraphs = []
@@ -217,20 +252,23 @@ def translate_paragraphs(text: str, tone_style: ToneStyle, custom_dict=None) -> 
         stripped = paragraph.strip()
         if stripped:
             translated_paragraphs.append(
-                translate_with_punctuation(stripped, tone_style, active_dict)
+                translate_with_punctuation(stripped, tone_style, active_dict, options=opts)
             )
     return "\n".join(translated_paragraphs)
 
 
-def detect_and_translate(text: str, tone_style: ToneStyle, custom_dict=None) -> str:
+def detect_and_translate(
+    text: str, tone_style: ToneStyle, custom_dict=None, options=None
+) -> str:
     if not text or not text.strip():
         return ""
+    opts = _normalize_options(options)
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     if "\n" in text.strip():
-        return translate_paragraphs(text, tone_style, active_dict)
+        return translate_paragraphs(text, tone_style, active_dict, options=opts)
     if re.search(r"[。！？!?.,，]", text):
-        return translate_with_punctuation(text, tone_style, active_dict)
-    return reverse_pinyin_translation(text.strip(), tone_style, active_dict)
+        return translate_with_punctuation(text, tone_style, active_dict, options=opts)
+    return reverse_pinyin_translation(text.strip(), tone_style, active_dict, options=opts)
 
 
 def split_long_text(text: str, max_length: int = 50):

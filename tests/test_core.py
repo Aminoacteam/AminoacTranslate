@@ -9,8 +9,15 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import core.history as history_mod
-from core.file_io import process_file, process_file_to_text, supported_extensions
-from core.history import HistoryRecord, load_history, save_history
+from core.file_io import (
+    DOCX_SUPPORT,
+    export_docx,
+    process_file,
+    process_file_to_text,
+    read_word,
+    supported_extensions,
+)
+from core.history import HistoryRecord, export_history, load_history, save_history
 from core.subtitle import is_subtitle_file, translate_srt, translate_vtt
 from core.translate import (
     TONE_STYLES,
@@ -62,6 +69,27 @@ class TestTranslate(unittest.TestCase):
         self.assertEqual("".join(segments), text)
         self.assertTrue(all(len(s) <= 10 for s in segments))
 
+    def test_translation_options(self):
+        # keep_ascii: 保留英文/数字原样
+        out_keep = detect_and_translate(
+            "你好 Python 2026", TONE_STYLES[2], custom_dict={}, options={"keep_ascii": True}
+        )
+        self.assertIn("Python", out_keep)
+        self.assertIn("2026", out_keep)
+
+        # 关闭词序/句序反转与首字母大写
+        out_forward = detect_and_translate(
+            "你好。世界！",
+            TONE_STYLES[2],
+            custom_dict={},
+            options={
+                "reverse_word_order": False,
+                "reverse_sentence_order": False,
+                "auto_capitalize": False,
+            },
+        )
+        self.assertEqual(out_forward, "oahin。 eijihs！")
+
 
 class TestFileIO(unittest.TestCase):
     def test_process_utf8_and_gb18030_txt(self):
@@ -75,6 +103,13 @@ class TestFileIO(unittest.TestCase):
 
             self.assertEqual(process_file(utf8_path, TONE_STYLES[2]), ["Eijihs， oahin。", "World Hello"])
             self.assertEqual(process_file(gb_path, TONE_STYLES[2]), ["Ihsec uy isoun ima。"])
+
+    @unittest.skipUnless(DOCX_SUPPORT, "python-docx not installed")
+    def test_export_docx_roundtrip(self):
+        with tempfile.TemporaryDirectory() as td:
+            docx_path = os.path.join(td, "out.docx")
+            export_docx("第一段内容\n\n第二段内容", docx_path)
+            self.assertEqual(read_word(docx_path), ["第一段内容", "第二段内容"])
 
 
 class TestHistory(unittest.TestCase):
@@ -121,6 +156,32 @@ class TestHistory(unittest.TestCase):
                 os.environ.pop("FLET_APP_STORAGE_DATA", None)
             else:
                 os.environ["FLET_APP_STORAGE_DATA"] = orig_env
+
+    def test_export_history_json_csv_txt(self):
+        import json as _json
+
+        records = [HistoryRecord("你好", "Oahin", "无声调", timestamp="2026-12-23 12:00:00")]
+        with tempfile.TemporaryDirectory() as td:
+            jp = os.path.join(td, "h.json")
+            cp = os.path.join(td, "h.csv")
+            tp = os.path.join(td, "h.txt")
+            export_history(records, jp)
+            export_history(records, cp)
+            export_history(records, tp)
+
+            with open(jp, "r", encoding="utf-8") as f:
+                data = _json.load(f)
+            self.assertEqual(len(data), 1)
+            self.assertEqual(data[0]["input"], "你好")
+
+            with open(cp, "r", encoding="utf-8-sig") as f:
+                csv_text = f.read()
+            self.assertIn("时间,风格,原文,译文", csv_text)
+            self.assertIn("你好", csv_text)
+
+            with open(tp, "r", encoding="utf-8") as f:
+                txt_text = f.read()
+            self.assertIn("2026-12-23 12:00:00", txt_text)
 
 
 class TestPlatformCompatibility(unittest.TestCase):

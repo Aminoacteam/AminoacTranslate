@@ -23,6 +23,8 @@ __all__ = [
     "read_text",
     "load_custom_dict",
     "translate_docx",
+    "export_docx",
+    "translate_docx_to_docx",
     "process_file",
     "process_file_to_text",
 ]
@@ -119,7 +121,7 @@ def read_text(file_path: str):
     return [line for line in text.splitlines() if line.strip()]
 
 
-def translate_docx(input_path: str, output_path: str, tone_style, custom_dict=None):
+def translate_docx(input_path: str, output_path: str, tone_style, custom_dict=None, options=None):
     """翻译 Word 文档并导出为纯文本文件。"""
     try:
         from docx import Document
@@ -133,8 +135,51 @@ def translate_docx(input_path: str, output_path: str, tone_style, custom_dict=No
             if not para.text.strip():
                 f.write("\n")
             else:
-                translated = translate_with_punctuation(para.text, tone_style, active_dict)
+                translated = translate_with_punctuation(
+                    para.text, tone_style, active_dict, options=options
+                )
                 f.write(translated + "\n")
+
+
+def export_docx(text: str, output_path: str):
+    """将译文按段落写入 .docx Word 文档。"""
+    try:
+        from docx import Document
+    except ImportError as exc:
+        raise RuntimeError("当前环境未安装 python-docx，暂不支持导出 Word 文档") from exc
+
+    doc = Document()
+    for para in (text or "").replace("\r\n", "\n").split("\n\n"):
+        lines = para.splitlines()
+        if not lines:
+            doc.add_paragraph("")
+        elif len(lines) == 1:
+            doc.add_paragraph(lines[0])
+        else:
+            for line in lines:
+                doc.add_paragraph(line)
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    doc.save(output_path)
+
+
+def translate_docx_to_docx(
+    input_path: str, output_path: str, tone_style, custom_dict=None, options=None
+):
+    """翻译 Word 文档并保留段落结构导出为新的 .docx 文件。"""
+    try:
+        from docx import Document
+    except ImportError as exc:
+        raise RuntimeError("当前环境未安装 python-docx，暂不支持 Word 文档") from exc
+
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    doc = Document(input_path)
+    for para in doc.paragraphs:
+        if para.text.strip():
+            para.text = detect_and_translate(
+                para.text, tone_style, active_dict, options=options
+            )
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    doc.save(output_path)
 
 
 def _read_raw_text(file_path: str) -> str:
@@ -144,16 +189,16 @@ def _read_raw_text(file_path: str) -> str:
     return raw_data.decode(encoding, errors="replace")
 
 
-def process_file(file_path: str, tone_style, custom_dict=None):
+def process_file(file_path: str, tone_style, custom_dict=None, options=None):
     """读取 PDF/DOCX/TXT/SRT/VTT 文件并返回翻译后的文本片段列表。"""
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     ext = os.path.splitext(file_path)[1].lower()
     if is_subtitle_file(file_path):
         raw_text = _read_raw_text(file_path)
         translated_sub = (
-            translate_vtt(raw_text, tone_style, active_dict)
+            translate_vtt(raw_text, tone_style, active_dict, options=options)
             if ext == ".vtt"
-            else translate_srt(raw_text, tone_style, active_dict)
+            else translate_srt(raw_text, tone_style, active_dict, options=options)
         )
         return [block for block in translated_sub.strip("\n").split("\n\n") if block]
     if ext == ".pdf":
@@ -168,13 +213,15 @@ def process_file(file_path: str, tone_style, custom_dict=None):
         if para.strip():
             segments = split_long_text(para)
             for segment in segments:
-                translated.append(detect_and_translate(segment, tone_style, active_dict))
+                translated.append(
+                    detect_and_translate(segment, tone_style, active_dict, options=options)
+                )
     return translated
 
 
-def process_file_to_text(file_path: str, tone_style, custom_dict=None) -> str:
+def process_file_to_text(file_path: str, tone_style, custom_dict=None, options=None) -> str:
     """读取并翻译文件为可直接保存的完整字符串（保留字幕格式）。"""
-    blocks = process_file(file_path, tone_style, custom_dict=custom_dict)
+    blocks = process_file(file_path, tone_style, custom_dict=custom_dict, options=options)
     joined = "\n\n".join(b for b in blocks if b)
     if is_subtitle_file(file_path) and joined:
         return joined + "\n"

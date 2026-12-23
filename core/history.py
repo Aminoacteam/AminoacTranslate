@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import sys
@@ -65,3 +66,33 @@ def load_history():
         ]
     except Exception:
         return []
+
+
+def export_history(history_records, output_path: str):
+    """导出历史记录为 JSON、CSV（UTF-8-SIG 兼容 Excel）或纯文本 TXT。"""
+    ext = os.path.splitext(output_path)[1].lower()
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    if ext == ".json":
+        data = [
+            {
+                "timestamp": r.timestamp,
+                "style": r.style,
+                "input": r.input,
+                "output": r.output,
+            }
+            for r in history_records
+        ]
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    elif ext == ".csv":
+        with open(output_path, "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(["时间", "风格", "原文", "译文"])
+            for r in history_records:
+                writer.writerow([r.timestamp, r.style, r.input, r.output])
+    else:
+        lines = []
+        for r in history_records:
+            lines.append(f"[{r.timestamp}] ({r.style})\n原文：{r.input}\n译文：{r.output}")
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write("\n\n---\n\n".join(lines) + ("\n" if lines else ""))

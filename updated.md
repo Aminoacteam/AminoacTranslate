@@ -9,6 +9,8 @@
 - 统一版本号唯一来源：新增 `core/version.py` 从 `pyproject.toml` 读取并供 Flet / Tkinter / CI 复用
 - 升级朗读功能：`core/audio.py` 新增 `list_tts_voices()` 与 `synthesize_audio()`；Flet 界面新增朗读设置弹窗（系统语音选择、语速滑块、原音/倒放切换及导出 WAV 音频）
 - CI 新增 Android Release Keystore 正式签名支持（通过 GitHub Secrets 注入，未配置时自动回退 debug 签名）
+- 新增翻译规则选项弹窗（反转词序、反转句序、保留英文/数字原样、句首自动大写，实时重译）
+- 新增 `.docx` 段落结构保留导出与历史记录导出（CSV / JSON / TXT）
 
 ## 更新日志 （2026-12-23）
 - 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口

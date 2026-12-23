@@ -17,11 +17,23 @@ from core.audio import (
     speak_text_in_thread,
     synthesize_audio,
 )
-from core.file_io import process_file_to_text, supported_extensions
-from core.history import HISTORY_DIR, HistoryRecord, load_history, save_history
+from core.file_io import (
+    DOCX_SUPPORT,
+    export_docx,
+    process_file_to_text,
+    supported_extensions,
+)
+from core.history import (
+    HISTORY_DIR,
+    HistoryRecord,
+    export_history,
+    load_history,
+    save_history,
+)
 from core.subtitle import is_subtitle_file
 from core.translate import (
     CUSTOM_TRANSLATION_DICT,
+    DEFAULT_TRANSLATION_OPTIONS,
     TONE_STYLES,
     detect_and_translate,
     save_custom_dict,
@@ -104,6 +116,7 @@ def main(page: ft.Page):
     audio_lock = threading.Lock()
     is_speaking = False
     tts_settings = {"voice_id": None, "rate": 160, "reverse": True, "voices_loaded": False}
+    translation_options = dict(DEFAULT_TRANSLATION_OPTIONS)
     export_state = {"name": "translated.txt", "ext": "txt"}
 
     # Flet 0.85+：FilePicker 作为 Service 注册到 page.services
@@ -190,7 +203,9 @@ def main(page: ft.Page):
         source_text = (input_field.value or "").strip()
         if source_text and (output_field.value or "").strip() and not export_state["name"].endswith((".srt", ".vtt")):
             try:
-                output_field.value = detect_and_translate(source_text, current_style())
+                output_field.value = detect_and_translate(
+                    source_text, current_style(), options=translation_options
+                )
                 status_text.value = reason
                 status_text.color = palette["muted"]
             except Exception as exc:
@@ -206,6 +221,53 @@ def main(page: ft.Page):
         except Exception as exc:
             notify(f"历史记录保存失败：{exc}", is_error=True)
         refresh_history()
+
+    # --- 翻译规则选项弹窗 ---
+    def _make_option_switch(key: str, label: str):
+        def _on_change(e):
+            translation_options[key] = bool(e.control.value)
+            retranslate_if_present("已更新翻译规则并重新翻译")
+            page.update()
+
+        return ft.Switch(
+            label=label,
+            value=translation_options[key],
+            on_change=_on_change,
+        )
+
+    rules_dialog = ft.AlertDialog(
+        modal=False,
+        title=ft.Row(
+            [
+                ft.Icon(ft.Icons.SETTINGS, color=palette["primary"], size=20),
+                ft.Text("翻译规则", size=18, weight=ft.FontWeight.W_600),
+            ],
+            spacing=8,
+        ),
+        content=ft.Container(
+            width=360,
+            content=ft.Column(
+                [
+                    ft.Text("调整后将对当前文本立即重新翻译。", size=12, color=palette["muted"]),
+                    _make_option_switch("reverse_word_order", "反转词语顺序"),
+                    _make_option_switch("reverse_sentence_order", "反转句子顺序"),
+                    _make_option_switch("keep_ascii", "保留英文与数字原样（不倒序）"),
+                    _make_option_switch("auto_capitalize", "句首字母自动大写"),
+                ],
+                spacing=6,
+                tight=True,
+            ),
+        ),
+        actions=[ft.TextButton(content="关闭", on_click=lambda e: page.pop_dialog())],
+        actions_alignment=ft.MainAxisAlignment.END,
+    )
+
+    rules_button = ft.IconButton(
+        icon=ft.Icons.SETTINGS,
+        icon_color=palette["muted"],
+        tooltip="翻译规则设置",
+        on_click=lambda e: page.show_dialog(rules_dialog),
+    )
 
     # --- 自定义词典弹窗 ---
     dict_list_view = ft.ListView(height=240, spacing=6, padding=0)
@@ -406,7 +468,9 @@ def main(page: ft.Page):
             return
         try:
             style = current_style()
-            translated = detect_and_translate(source_text, style)
+            translated = detect_and_translate(
+                source_text, style, options=translation_options
+            )
             output_field.value = translated
             export_state["name"] = "translated.txt"
             export_state["ext"] = "txt"
@@ -455,12 +519,18 @@ def main(page: ft.Page):
         is_sub = is_subtitle_file(file_path)
         set_busy(True, f"正在翻译{'字幕' if is_sub else '文档'} {file_name}...")
         try:
-            result_text = await asyncio.to_thread(process_file_to_text, file_path, style)
+            result_text = await asyncio.to_thread(
+                process_file_to_text, file_path, style, None, translation_options
+            )
             output_field.value = result_text
             if is_sub:
                 export_state["name"] = f"{stem}_aminoac.{ext}"
                 export_state["ext"] = ext
                 tag = "[字幕]"
+            elif ext == "docx" and DOCX_SUPPORT:
+                export_state["name"] = f"{stem}_aminoac.docx"
+                export_state["ext"] = "docx"
+                tag = "[文档]"
             else:
                 export_state["name"] = f"{stem}_aminoac.txt"
                 export_state["ext"] = "txt"
@@ -478,17 +548,26 @@ def main(page: ft.Page):
             notify("没有可保存的翻译结果")
             return
         ext = export_state["ext"]
+        allowed = [ext]
+        if ext == "docx":
+            allowed.append("txt")
+        elif ext == "txt" and DOCX_SUPPORT:
+            allowed.append("docx")
         save_path = await file_picker.save_file(
             dialog_title="保存翻译结果",
             file_name=export_state["name"],
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=[ext],
+            allowed_extensions=allowed,
         )
         if not save_path:
             return
         try:
-            with open(save_path, "w", encoding="utf-8") as f:
-                f.write(content + ("\n" if ext in ("srt", "vtt") else ""))
+            save_ext = os.path.splitext(save_path)[1].lower()
+            if save_ext == ".docx":
+                await asyncio.to_thread(export_docx, content, save_path)
+            else:
+                with open(save_path, "w", encoding="utf-8") as f:
+                    f.write(content + ("\n" if save_ext in (".srt", ".vtt") else ""))
             notify(f"已保存至：{os.path.basename(save_path)}")
         except Exception as exc:
             notify(f"保存失败：{exc}", is_error=True)
@@ -733,6 +812,32 @@ def main(page: ft.Page):
         content_padding=ft.Padding.symmetric(horizontal=8, vertical=4),
         border_color=palette["border"],
         on_change=on_history_search_change,
+    )
+
+    async def export_history_click(e):
+        if not history_records:
+            notify("暂无可导出的历史记录")
+            return
+        save_path = await file_picker.save_file(
+            dialog_title="导出历史记录",
+            file_name="translation_history.csv",
+            file_type=ft.FilePickerFileType.CUSTOM,
+            allowed_extensions=["csv", "json", "txt"],
+        )
+        if not save_path:
+            return
+        try:
+            await asyncio.to_thread(export_history, history_records, save_path)
+            notify(f"历史已导出：{os.path.basename(save_path)}")
+        except Exception as exc:
+            notify(f"导出历史失败：{exc}", is_error=True)
+
+    export_history_button = ft.IconButton(
+        icon=ft.Icons.FILE_DOWNLOAD,
+        icon_size=19,
+        icon_color=palette["muted"],
+        tooltip="导出历史记录（CSV / JSON / TXT）",
+        on_click=export_history_click,
     )
 
     def clear_history_click(e):
@@ -989,7 +1094,7 @@ def main(page: ft.Page):
         translation_card.bgcolor = palette["surface"]
         translation_card.border = ft.Border.all(1, palette["border"])
         history_search_field.border_color = palette["border"]
-        for btn in (upload_button, clear_button, copy_button, save_button, theme_button):
+        for btn in (upload_button, clear_button, copy_button, save_button, rules_button, export_history_button, theme_button):
             btn.icon_color = palette["muted"]
         speak_button.icon_color = palette["muted"] if tts_enabled else palette["disabled"]
         tts_settings_button.icon_color = palette["muted"] if tts_enabled else palette["disabled"]
@@ -1026,9 +1131,10 @@ def main(page: ft.Page):
             version_badge,
             ft.Container(expand=True),
             dict_count_badge,
+            rules_button,
             theme_button,
         ],
-        spacing=8,
+        spacing=4,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
@@ -1038,13 +1144,14 @@ def main(page: ft.Page):
             history_count_text,
             ft.Container(expand=True),
             history_search_field,
+            export_history_button,
             ft.TextButton(
                 content="清空",
                 icon=ft.Icons.DELETE_OUTLINE,
                 on_click=clear_history_click,
             ),
         ],
-        spacing=6,
+        spacing=4,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
 

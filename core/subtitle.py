@@ -15,17 +15,19 @@ def is_subtitle_file(file_path: str) -> bool:
     return os.path.splitext(file_path)[1].lower() in (".srt", ".vtt")
 
 
-def _translate_cue_lines(lines, tone_style: ToneStyle, custom_dict: dict):
+def _translate_cue_lines(lines, tone_style: ToneStyle, custom_dict: dict, options=None):
     translated = []
     for line in lines:
         if line.strip():
-            translated.append(detect_and_translate(line, tone_style, custom_dict))
+            translated.append(detect_and_translate(line, tone_style, custom_dict, options=options))
         else:
             translated.append(line)
     return translated
 
 
-def _translate_blocks(content: str, tone_style: ToneStyle, custom_dict=None, is_vtt: bool = False):
+def _translate_blocks(
+    content: str, tone_style: ToneStyle, custom_dict=None, is_vtt: bool = False, options=None
+):
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     normalized = content.replace("\r\n", "\n").replace("\r", "\n")
     raw_blocks = re.split(r"\n{2,}", normalized.strip("\n")) if normalized.strip() else []
@@ -51,19 +53,25 @@ def _translate_blocks(content: str, tone_style: ToneStyle, custom_dict=None, is_
 
         header_lines = lines[: ts_idx + 1]
         text_lines = lines[ts_idx + 1 :]
-        translated_text_lines = _translate_cue_lines(text_lines, tone_style, active_dict)
+        translated_text_lines = _translate_cue_lines(
+            text_lines, tone_style, active_dict, options=options
+        )
         out_blocks.append("\n".join(header_lines + translated_text_lines))
 
     return out_blocks
 
 
-def translate_srt(content: str, tone_style: ToneStyle, custom_dict=None) -> str:
+def translate_srt(content: str, tone_style: ToneStyle, custom_dict=None, options=None) -> str:
     """翻译 SRT 字幕文本，保留序号、时间轴与空行分隔。"""
-    blocks = _translate_blocks(content, tone_style, custom_dict=custom_dict, is_vtt=False)
+    blocks = _translate_blocks(
+        content, tone_style, custom_dict=custom_dict, is_vtt=False, options=options
+    )
     return "\n\n".join(blocks) + ("\n" if blocks else "")
 
 
-def translate_vtt(content: str, tone_style: ToneStyle, custom_dict=None) -> str:
+def translate_vtt(content: str, tone_style: ToneStyle, custom_dict=None, options=None) -> str:
     """翻译 WebVTT 字幕文本，保留 WEBVTT 头、NOTE/STYLE 块、可选 ID 与时间轴。"""
-    blocks = _translate_blocks(content, tone_style, custom_dict=custom_dict, is_vtt=True)
+    blocks = _translate_blocks(
+        content, tone_style, custom_dict=custom_dict, is_vtt=True, options=options
+    )
     return "\n\n".join(blocks) + ("\n" if blocks else "")
