@@ -135,6 +135,19 @@ class TestPlatformCompatibility(unittest.TestCase):
 
         self.assertIsInstance(audio_mod.TTS_AVAILABLE, bool)
 
+    def test_chinese_voice_detection_windows_and_macos(self):
+        from types import SimpleNamespace
+        from core.audio import _is_chinese_voice
+
+        self.assertTrue(_is_chinese_voice(SimpleNamespace(name="Microsoft Huihui Desktop", languages=[])))
+        self.assertTrue(_is_chinese_voice(SimpleNamespace(name="Tingting", languages=[])))
+        self.assertTrue(_is_chinese_voice(SimpleNamespace(name="Samantha", languages=[b"zh_CN"])))
+        self.assertFalse(_is_chinese_voice(SimpleNamespace(name="Alex", languages=["en_US"])))
+
+    def test_app_icons_exist(self):
+        for rel in ("assets/icon.png", "assets/icon.ico", "assets/icon.icns"):
+            self.assertTrue(os.path.exists(os.path.join(PROJECT_ROOT, rel)), rel)
+
 
 class TestSubtitle(unittest.TestCase):
     def test_translate_srt_preserves_structure(self):

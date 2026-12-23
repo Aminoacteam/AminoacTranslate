@@ -1,5 +1,6 @@
-"""TTS 与音频倒放工具（桌面端依赖可选导入，兼容移动端无 pyttsx3 环境）。"""
+"""TTS 与音频倒放工具（桌面端依赖可选导入，兼容 Windows / macOS / 移动端）。"""
 import os
+import subprocess
 import sys
 import time
 import wave
@@ -27,6 +28,32 @@ TTS_AVAILABLE = (
     and sys.platform not in ("android", "ios")
 )
 
+_CHINESE_VOICE_KEYWORDS = (
+    "chinese",
+    "zh",
+    "cmn",
+    "huihui",
+    "kangkang",
+    "yaoyao",
+    "tingting",
+    "meijia",
+    "sinji",
+    "yu-shu",
+)
+
+
+def _is_chinese_voice(voice) -> bool:
+    """识别 Windows 与 macOS 上的常见中文 TTS 语音。"""
+    name = (getattr(voice, "name", "") or "").lower()
+    if any(kw in name for kw in _CHINESE_VOICE_KEYWORDS):
+        return True
+    languages = getattr(voice, "languages", None) or []
+    for lang in languages:
+        lang_str = lang.decode("utf-8", errors="ignore").lower() if isinstance(lang, bytes) else str(lang).lower()
+        if "zh" in lang_str or "cmn" in lang_str or "chinese" in lang_str:
+            return True
+    return False
+
 
 def init_tts_engine():
     """初始化语音引擎，并优先选择中文语音。"""
@@ -35,14 +62,7 @@ def init_tts_engine():
     try:
         engine = pyttsx3.init()
         for voice in engine.getProperty("voices"):
-            name = (voice.name or "").lower()
-            if (
-                "chinese" in name
-                or "zh" in name
-                or "huihui" in name
-                or "kangkang" in name
-                or "yaoyao" in name
-            ):
+            if _is_chinese_voice(voice):
                 engine.setProperty("voice", voice.id)
                 engine.setProperty("rate", 160)
                 return engine
@@ -54,19 +74,28 @@ def init_tts_engine():
 
 
 def _play_wav_with_fallback(abs_path: str, audio_segment):
-    """依次尝试 winsound、playsound、pydub.playback.play 播放 WAV 文件。"""
+    """依次尝试系统原生播放器（winsound / afplay）、playsound、pydub.playback.play 播放音频。"""
     last_exc = None
 
-    # 1) winsound（Windows 内建，无外部依赖且兼容中文路径）
-    try:
-        import winsound
+    # 1) Windows 内建 winsound（无外部依赖且兼容中文路径）
+    if sys.platform == "win32":
+        try:
+            import winsound
 
-        winsound.PlaySound(abs_path, winsound.SND_FILENAME)
-        return
-    except Exception as exc:
-        last_exc = exc
+            winsound.PlaySound(abs_path, winsound.SND_FILENAME)
+            return
+        except Exception as exc:
+            last_exc = exc
 
-    # 2) playsound
+    # 2) macOS 内建 afplay（无外部依赖且支持 WAV/AIFF）
+    if sys.platform == "darwin":
+        try:
+            subprocess.run(["afplay", abs_path], check=True)
+            return
+        except Exception as exc:
+            last_exc = exc
+
+    # 3) playsound
     if playsound is not None:
         try:
             playsound(abs_path)
@@ -74,7 +103,7 @@ def _play_wav_with_fallback(abs_path: str, audio_segment):
         except Exception as exc:
             last_exc = exc
 
-    # 3) pydub.playback.play（回退）
+    # 4) pydub.playback.play（回退）
     if pydub_play is not None:
         try:
             pydub_play(audio_segment)
@@ -114,7 +143,11 @@ def speak_text(text: str, engine, temp_audio_path: str, history_dir: str):
         if not os.path.exists(temp_audio_path) or os.path.getsize(temp_audio_path) == 0:
             raise FileNotFoundError(f"音频文件未生成或为空: {temp_audio_path}")
 
-        audio = AudioSegment.from_wav(temp_audio_path)
+        # from_file 兼容 macOS pyttsx3 (nsss) 可能输出的 AIFF 格式，失败时回退 from_wav
+        try:
+            audio = AudioSegment.from_file(temp_audio_path)
+        except Exception:
+            audio = AudioSegment.from_wav(temp_audio_path)
         reversed_audio = audio.reverse()
 
         with wave.open(reversed_audio_path, "wb") as wf:

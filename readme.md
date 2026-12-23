@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon.png" width="96" alt="AminoacTranslate Logo" />
+</p>
+
 # AminoacTranslate（阿弥诺斯语翻译器）
 
 一个用于将中文文本或文档转换为“阿弥诺斯语”（分词 → 转拼音 → 字符倒序及词序/句序反转）的桌面翻译工具，同时提供 **Flet**（推荐）和 **Tkinter** 两套界面，并支持历史记录与倒放语音朗读。
@@ -13,7 +17,7 @@
 - **多句、段落与自定义词典**：支持带标点多句/多段落翻译、长句切分；Flet 版内置自定义词典管理弹窗（增删改查、实时生效并持久化）
 - **文档与字幕翻译**：支持导入 `.pdf`、`.docx`、`.txt`（自动探测 UTF-8 / GB18030 等编码）以及 **`.srt` / `.vtt` 字幕**（保留序号、时间轴、`WEBVTT` 头与注释，导出保留原字幕格式）
 - **历史记录**：自动保存最近 20 条记录到 `output/translation_history.json`，保留原始时间戳与完整文本；Flet 版支持**实时搜索**、**单条删除**、恢复到编辑区、复制译文与清空历史
-- **主题与快捷键**：Flet 版支持浅色/深色模式切换与 `Ctrl+Enter` 快速翻译
+- **主题与快捷键**：Flet 版支持浅色/深色模式切换与 `Ctrl+Enter`（macOS 为 `⌘+Enter`）快速翻译
 - **倒放朗读**：通过 `pyttsx3` 合成语音并用 `pydub` 倒放（依次尝试 `winsound`、`playsound`、`pydub.playback.play`），后台线程安全执行并自动清理临时文件
 - **双端界面**：保留 Tkinter 版（`Aminoac/main.py`）的同时提供基于 Flet 0.85.3 的新版桌面界面（`flet_Main.py`）
 
@@ -37,8 +41,9 @@ AminoacTranslate/
 │   └── main_window.py        # Tkinter 主界面
 ├── tests/
 │   └── test_core.py          # 核心模块单元测试（unittest / pytest）
+├── assets/                   # 应用图标（icon.png / icon.ico / icon.icns）
 ├── pyproject.toml            # Flet 打包与移动端依赖拆分配置
-├── .github/workflows/ci.yml  # 测试、Windows EXE 与 Android APK 打包工作流
+├── .github/workflows/ci.yml  # 测试、Windows / macOS / Android 打包与 Release 工作流
 ├── updated.md                # 更新日志
 ├── readme.md                 # 项目说明
 └── LICENSE                   # 开源协议
@@ -81,7 +86,8 @@ python -m unittest discover -s tests -v
   - **Tkinter 版**：使用 PyInstaller 打包 `Aminoac/main.py`。
   - 仓库已内置 `.github/workflows/ci.yml`，可在 GitHub Actions 中手动触发或打 `v*` 标签自动构建 Windows 可执行文件产物。
 - **Android APK**：**仅 Flet 版**可通过 `flet build apk` 打包。已完成移动端依赖拆分（`pyproject.toml` 核心依赖仅保留纯 Python 包：`flet`、`pypinyin`、`jieba`、`charset-normalizer`），并对 PDF/DOCX、`pyperclip` 及 TTS/音频依赖做了条件/延迟导入；移动端默认支持纯文本与 `.txt` 翻译、历史记录（写入 `FLET_APP_STORAGE_DATA`）及竖屏自适应布局，`.github/workflows/ci.yml` 已内置 `build-android` 任务（手动触发或打 `v*` 标签运行）。
-- **自动发布 GitHub Release**：推送 `v*` 标签（例如 `git tag v2.3.0 && git push origin v2.3.0`）时，CI 会自动将构建出的 `.exe` 与 `.apk` 附件发布到对应的 GitHub Release（`release` 任务使用 `gh` CLI 与 `actions/download-artifact@v8`）。
+- **macOS 应用**：可在 macOS（或 CI 的 `build-macos` 任务）通过 `flet pack` 打包为 `.app`（zip 归档）；已兼容 `⌘+Enter` 快捷键、macOS 中文语音识别、`from_file`（AIFF/WAV）及系统自带 `afplay` 播放回退。
+- **自动发布 GitHub Release**：推送 `v*` 标签（例如 `git tag v2.3.4 && git push origin v2.3.4`）时，CI 会自动将构建出的 Windows `.exe`、macOS `.zip` 与 Android `.apk` 附件发布到对应的 GitHub Release（`release` 任务使用 `gh` CLI 与 `actions/download-artifact@v8`）。
 
 ## 📝 注意事项
 

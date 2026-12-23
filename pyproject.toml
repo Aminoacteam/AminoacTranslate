@@ -1,6 +1,6 @@
 [project]
 name = "aminoactranslate"
-version = "2.3.0"
+version = "2.3.4"
 description = "阿弥诺斯语翻译器（Flet 跨平台版核心依赖，移动端不含 Windows 专属库）"
 requires-python = ">=3.10"
 dependencies = [
@@ -37,6 +37,7 @@ exclude = [
     ".git",
     ".github",
     ".vscode",
+    "amilogo.png",
     "Aminoac/Libs",
     "Aminoac/main.py",
     "Aminoac/check.py",
@@ -53,3 +54,4 @@ exclude = [
 
 [tool.flet.android]
 split_per_abi = false
+adaptive_icon_background = "#FFFFFF"

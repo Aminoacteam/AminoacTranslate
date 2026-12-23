@@ -21,6 +21,7 @@ Aminoac/outputtest/
 build/
 dist/
 *.spec
+amilogo.png
 
 # IDE / OS
 .DS_Store

@@ -66,6 +66,8 @@ def main(page: ft.Page):
         ft.PagePlatform.IOS,
         ft.PagePlatform.ANDROID_TV,
     )
+    is_macos = getattr(page, "platform", None) == ft.PagePlatform.MACOS
+    shortcut_label = "⌘+Enter" if is_macos else "Ctrl+Enter"
     allowed_exts = supported_extensions()
     ext_label = " / ".join(ext.upper() for ext in allowed_exts)
     tts_enabled = TTS_AVAILABLE and not is_mobile
@@ -73,12 +75,18 @@ def main(page: ft.Page):
     is_dark = False
     palette = dict(LIGHT_PALETTE)
 
-    page.title = "AminoacTranslate V2.3"
+    icon_png = os.path.join(PROJECT_ROOT, "assets", "icon.png")
+    icon_ico = os.path.join(PROJECT_ROOT, "assets", "icon.ico")
+    page.title = "AminoacTranslate V2.3.4"
     if not is_mobile:
         page.window.width = 1120
         page.window.height = 820
         page.window.min_width = 920
         page.window.min_height = 660
+        if os.path.exists(icon_ico) and sys.platform == "win32":
+            page.window.icon = icon_ico
+        elif os.path.exists(icon_png):
+            page.window.icon = icon_png
     page.bgcolor = palette["bg"]
     page.theme_mode = ft.ThemeMode.LIGHT
     page.padding = 14 if is_mobile else 28
@@ -96,9 +104,13 @@ def main(page: ft.Page):
     page.services.append(file_picker)
 
     # --- 顶部与状态控件 ---
-    app_icon = ft.Icon(ft.Icons.TRANSLATE, color=palette["primary"], size=28)
+    app_logo = (
+        ft.Image(src=icon_png, width=32, height=32, border_radius=6)
+        if os.path.exists(icon_png)
+        else ft.Icon(ft.Icons.TRANSLATE, color=palette["primary"], size=28)
+    )
     app_title = ft.Text("Aminoac 翻译", size=22, weight=ft.FontWeight.W_500, color=palette["text"])
-    version_text = ft.Text("Flet V2.3", size=11, color=palette["muted"])
+    version_text = ft.Text("Flet V2.3.4", size=11, color=palette["muted"])
     version_badge = ft.Container(
         content=version_text,
         bgcolor=palette["divider"],
@@ -120,7 +132,11 @@ def main(page: ft.Page):
     )
     source_label = ft.Text("中文 / 原文", size=15, weight=ft.FontWeight.W_600, color=palette["primary"])
     char_count_text = ft.Text(value="0 字符", size=12, color=palette["muted"])
-    status_text = ft.Text(value="就绪（Ctrl+Enter 快速翻译）" if not is_mobile else "就绪", size=12, color=palette["muted"])
+    status_text = ft.Text(
+        value=f"就绪（{shortcut_label} 快速翻译）" if not is_mobile else "就绪",
+        size=12,
+        color=palette["muted"],
+    )
     progress_ring = ft.ProgressRing(width=14, height=14, stroke_width=2, visible=False)
     history_icon = ft.Icon(ft.Icons.HISTORY, size=18, color=palette["muted"])
     history_count_text = ft.Text(value="历史记录", size=15, weight=ft.FontWeight.W_600, color=palette["text"])
@@ -792,7 +808,8 @@ def main(page: ft.Page):
     def apply_theme():
         page.theme_mode = ft.ThemeMode.DARK if is_dark else ft.ThemeMode.LIGHT
         page.bgcolor = palette["bg"]
-        app_icon.color = palette["primary"]
+        if isinstance(app_logo, ft.Icon):
+            app_logo.color = palette["primary"]
         app_title.color = palette["text"]
         version_text.color = palette["muted"]
         version_badge.bgcolor = palette["divider"]
@@ -835,16 +852,16 @@ def main(page: ft.Page):
         on_click=toggle_theme_click,
     )
 
-    # --- 快捷键 Ctrl+Enter 翻译 ---
+    # --- 快捷键 Ctrl+Enter / Cmd+Enter 翻译 ---
     def on_keyboard(e: ft.KeyboardEvent):
-        if e.ctrl and e.key == "Enter":
+        if (e.ctrl or e.meta) and e.key == "Enter":
             translate_click()
 
     page.on_keyboard_event = on_keyboard
 
     header = ft.Row(
         [
-            app_icon,
+            app_logo,
             app_title,
             version_badge,
             ft.Container(expand=True),

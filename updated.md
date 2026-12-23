@@ -1,5 +1,12 @@
 # 更新日志
 
+## 更新日志 （2026-12-23 / v2.3.4）
+- 基于 `amilogo.png` 生成跨平台应用图标：`assets/icon.png`（1024×1024）、`assets/icon.ico`（Windows 多尺寸）与 `assets/icon.icns`（macOS），并接入 Flet 窗口/界面、打包脚本及 `readme.md`
+- 完善 macOS 兼容性：支持 `⌘+Enter`（`meta`）快捷键、`core/audio.py` 新增 macOS 中文语音识别（`Tingting`/`Meijia`/`Sinji` 等）、`AudioSegment.from_file()` 兼容 AIFF 及 `afplay` 播放回退
+- 在 GitHub Actions 新增 `build-macos` 任务并接入 `release` 自动发布
+- 修复 `jieba` Android 构建源包配置（`tool.flet.source_packages`）与 Release job 显式 `--repo` 参数
+- 同步版本号至 `2.3.4`
+
 ## 更新日志 （2026-12-23）
 - 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口
 - 完善 Flet 0.85.3 桌面客户端（原生 `FilePicker` 异步文件选择/保存、历史记录同步/恢复/清空、字符计数、后台线程文档翻译与倒放朗读）
