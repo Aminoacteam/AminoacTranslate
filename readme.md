@@ -32,7 +32,11 @@
 
 ```text
 AminoacTranslate/
-├── flet_Main.py              # Flet 0.85.3 跨平台入口（推荐）
+├── flet_Main.py              # Flet 0.85.3 跨平台主入口（推荐）
+├── ui/
+│   ├── theme.py              # 浅/深色配色与文本预览工具
+│   ├── history_panel.py      # 历史面板组件（搜索/置顶/导出/清空）
+│   └── dialogs.py            # 规则偏好、词典、朗读设置、逐词对照与批量汇总弹窗
 ├── Aminoac/
 │   ├── main.py               # Tkinter 桌面入口（保留）
 │   ├── check.py              # 依赖检查与自动安装脚本
