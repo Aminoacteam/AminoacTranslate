@@ -81,6 +81,7 @@ python -m unittest discover -s tests -v
   - **Tkinter 版**：使用 PyInstaller 打包 `Aminoac/main.py`。
   - 仓库已内置 `.github/workflows/ci.yml`，可在 GitHub Actions 中手动触发或打 `v*` 标签自动构建 Windows 可执行文件产物。
 - **Android APK**：**仅 Flet 版**可通过 `flet build apk` 打包。已完成移动端依赖拆分（`pyproject.toml` 核心依赖仅保留纯 Python 包：`flet`、`pypinyin`、`jieba`、`charset-normalizer`），并对 PDF/DOCX、`pyperclip` 及 TTS/音频依赖做了条件/延迟导入；移动端默认支持纯文本与 `.txt` 翻译、历史记录（写入 `FLET_APP_STORAGE_DATA`）及竖屏自适应布局，`.github/workflows/ci.yml` 已内置 `build-android` 任务（手动触发或打 `v*` 标签运行）。
+- **自动发布 GitHub Release**：推送 `v*` 标签（例如 `git tag v2.3.0 && git push origin v2.3.0`）时，CI 会自动将构建出的 `.exe` 与 `.apk` 附件发布到对应的 GitHub Release（`release` 任务使用 `gh` CLI 与 `actions/download-artifact@v8`）。
 
 ## 📝 注意事项
 
