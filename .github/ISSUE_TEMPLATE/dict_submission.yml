@@ -1,0 +1,48 @@
+name: 社区词库投稿
+description: 提交新的自定义词条或主题词库（支持粘贴 JSON / CSV 或上传导出的词典文件）
+title: "[词库投稿] "
+labels: ["dictionary", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢为 **AminoacTranslate** 贡献词库！无需掌握 Git，填写下方内容即可投稿。
+        你可以在软件「词典」弹窗点击 **导出词典** 生成 JSON / CSV 后粘贴或拖入上传。
+
+  - type: input
+    id: pack_name
+    attributes:
+      label: 词库名称 / 分类
+      description: 例如：常用口语、科技词汇、游戏梗词库
+      placeholder: 常用口语
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 词库简介
+      placeholder: 简要说明适用场景或来源
+    validations:
+      required: false
+
+  - type: textarea
+    id: entries
+    attributes:
+      label: 词条内容（JSON / CSV）
+      description: 支持粘贴导出的 JSON 对象或 CSV 行（关键词,译文），也可直接把文件拖到输入框上传附件
+      placeholder: |
+        {
+          "阿米诺斯": "Aminoac",
+          "你好世界": "HelloWorld"
+        }
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交确认
+      options:
+        - label: 我确认以上词条不包含违法、侵权或恶意内容，同意以开源协议收录至 `dicts/` 目录。
+          required: true

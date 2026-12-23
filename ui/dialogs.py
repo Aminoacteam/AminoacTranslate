@@ -10,6 +10,12 @@ from core.audio import (
     synthesize_audio,
     synthesize_gtts_mp3,
 )
+from core.community_dict import (
+    DICT_SUBMISSION_URL,
+    fetch_community_dict,
+    fetch_community_index,
+    merge_community_dict_entries,
+)
 from core.file_io import create_zip_from_files
 from core.translate import (
     CUSTOM_TRANSLATION_DICT,
@@ -186,8 +192,24 @@ class DictDialogController:
                             ],
                             spacing=4,
                         ),
+                        ft.Row(
+                            [
+                                ft.TextButton(
+                                    content="在线词库",
+                                    icon=ft.Icons.CLOUD_DOWNLOAD,
+                                    on_click=self._open_community_dict,
+                                ),
+                                ft.TextButton(
+                                    content="投稿词库",
+                                    icon=ft.Icons.OPEN_IN_NEW,
+                                    on_click=self._open_submission_page,
+                                ),
+                                ft.Container(expand=True),
+                            ],
+                            spacing=4,
+                        ),
                     ],
-                    spacing=10,
+                    spacing=8,
                     tight=True,
                 ),
             ),
@@ -327,6 +349,122 @@ class DictDialogController:
 
     async def _import_replace(self, e):
         await self._do_import(merge=False)
+
+    def _open_submission_page(self, e):
+        try:
+            self.page.launch_url(DICT_SUBMISSION_URL)
+            self.notify("已在浏览器打开社区词库投稿页")
+        except Exception:
+            try:
+                import webbrowser
+
+                webbrowser.open(DICT_SUBMISSION_URL)
+                self.notify("已在浏览器打开社区词库投稿页")
+            except Exception as exc:
+                self.notify(f"无法打开投稿页：{exc}", is_error=True)
+
+    async def _open_community_dict(self, e):
+        palette = self.get_palette()
+        list_view = ft.ListView(height=240, spacing=8, padding=0)
+        status_label = ft.Text("正在拉取社区词库列表...", size=12, color=palette["muted"])
+        progress = ft.ProgressRing(width=14, height=14, stroke_width=2, visible=True)
+
+        community_dialog = ft.AlertDialog(
+            title=ft.Row(
+                [
+                    ft.Icon(ft.Icons.CLOUD_DOWNLOAD, color=palette["primary"], size=20),
+                    ft.Text("在线社区词库", size=18, weight=ft.FontWeight.W_600),
+                ],
+                spacing=8,
+            ),
+            content=ft.Container(
+                width=460,
+                content=ft.Column(
+                    [
+                        ft.Row([progress, status_label], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                        ft.Divider(height=1, color=palette["divider"]),
+                        list_view,
+                    ],
+                    spacing=8,
+                    tight=True,
+                ),
+            ),
+            actions=[ft.TextButton(content="关闭", on_click=lambda _: self.page.pop_dialog())],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        self.page.show_dialog(community_dialog)
+
+        try:
+            packs = await asyncio.to_thread(fetch_community_index)
+            progress.visible = False
+            if not packs:
+                status_label.value = "暂无可用社区词库"
+                self.page.update()
+                return
+            status_label.value = f"共找到 {len(packs)} 个社区词库（点击即可合并导入）"
+            list_view.controls.clear()
+            for pack in packs:
+                pack_name = str(pack.get("name", pack.get("id", "未命名词库")))
+                pack_desc = str(pack.get("description", ""))
+                pack_file = str(pack.get("file", ""))
+                pack_count = pack.get("count", "?")
+
+                async def _install_pack(_, fname=pack_file, pname=pack_name):
+                    progress.visible = True
+                    status_label.value = f"正在下载「{pname}」..."
+                    self.page.update()
+                    try:
+                        entries = await asyncio.to_thread(fetch_community_dict, fname)
+                        result = merge_community_dict_entries(entries)
+                        self.update_label()
+                        self.refresh()
+                        self.on_dict_updated(f"已合并社区词库「{pname}」并重新翻译")
+                        status_label.value = f"已合并「{pname}」（新增/更新 {len(entries)} 条，当前共 {len(result)} 条）"
+                        self.notify(f"已导入社区词库：{pname}")
+                    except Exception as err:
+                        status_label.value = f"导入失败：{err}"
+                        status_label.color = palette["error"]
+                    finally:
+                        progress.visible = False
+                        self.page.update()
+
+                list_view.controls.append(
+                    ft.Container(
+                        bgcolor=palette["bg"],
+                        border=ft.Border.all(1, palette["border"]),
+                        border_radius=8,
+                        padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+                        content=ft.Row(
+                            [
+                                ft.Column(
+                                    [
+                                        ft.Row(
+                                            [
+                                                ft.Text(pack_name, size=14, weight=ft.FontWeight.W_600, color=palette["text"]),
+                                                ft.Text(f"{pack_count} 条", size=11, color=palette["primary"]),
+                                            ],
+                                            spacing=8,
+                                        ),
+                                        ft.Text(pack_desc, size=12, color=palette["muted"]),
+                                    ],
+                                    spacing=2,
+                                    expand=True,
+                                ),
+                                ft.OutlinedButton(
+                                    content="合并导入",
+                                    on_click=_install_pack,
+                                ),
+                            ],
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        ),
+                    )
+                )
+            self.page.update()
+        except Exception as exc:
+            progress.visible = False
+            status_label.value = str(exc)
+            status_label.color = palette["error"]
+            self.page.update()
 
 
 class TtsDialogController:

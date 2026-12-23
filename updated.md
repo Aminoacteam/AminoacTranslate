@@ -29,6 +29,8 @@
 - 修复成对括号/引号反转方向错误（如 `）内容（` → `（内容）`）及括号内外多余空格，并同步兼容 `reverse_aminoac_to_pinyin()`
 - 新增 Web 静态网页版部署工作流（`.github/workflows/deploy-web.yml`，基于 `flet publish` 部署至 GitHub Pages）与 `emscripten`/Web 运行环境适配
 - 新增 `.pdf` 导出支持（`core/file_io.py` 的 `export_pdf()`，基于可选桌面依赖 `reportlab` + 系统中文字体自动查找）；并在 `flet_Main.py` 网页版提示条、`ui/onboarding.py` 及 `readme.md` 中明确标注各平台可用/不可用功能
+- 修复 PDF 按页导出分页（`read_pdf_pages()` / `translate_pdf_to_pdf()`）与 CJK 字体缺失大写拼音声调字形（`Ǎ Ī Ǐ Ǒ Ǔ Ǖ Ǘ Ǚ Ǜ`）自动回退拉丁字体
+- 新增零成本社区词库流程：`.github/ISSUE_TEMPLATE/dict_submission.yml`、`dicts/` 静态词库与索引、`core/community_dict.py`，以及词典弹窗内的「在线词库」「投稿词库」按钮
 
 ## 更新日志 （2026-12-23）
 - 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口

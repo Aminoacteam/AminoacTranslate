@@ -552,6 +552,40 @@ class TestCustomDictPersistence(unittest.TestCase):
             self.assertEqual(merged, {"甲": "Alpha", "乙": "Beta", "丙": "Gamma"})
 
 
+class TestCommunityDict(unittest.TestCase):
+    def test_local_dicts_index_and_files_valid(self):
+        import json as _json
+        from core.community_dict import (
+            _validate_pack_filename,
+            load_local_community_index,
+            merge_community_dict_entries,
+        )
+
+        packs = load_local_community_index()
+        self.assertGreaterEqual(len(packs), 2)
+        dicts_dir = os.path.join(PROJECT_ROOT, "dicts")
+        for pack in packs:
+            fname = _validate_pack_filename(pack["file"])
+            fpath = os.path.join(dicts_dir, fname)
+            self.assertTrue(os.path.exists(fpath), fpath)
+            with open(fpath, "r", encoding="utf-8") as f:
+                data = _json.load(f)
+            self.assertIsInstance(data, dict)
+            self.assertEqual(len(data), pack["count"])
+
+        # 防路径穿越
+        for bad in ("../secret.json", "a/b.json", "foo.txt", ""):
+            with self.assertRaises(ValueError):
+                _validate_pack_filename(bad)
+
+        # 合并到本地临时词典
+        with tempfile.TemporaryDirectory() as td:
+            target = os.path.join(td, "custom_dict.json")
+            save_custom_dict({"现有": "Keep"}, file_path=target)
+            merged = merge_community_dict_entries({"新词": "New"}, target_path=target)
+            self.assertEqual(merged, {"现有": "Keep", "新词": "New"})
+
+
 class TestReverseAndBreakdown(unittest.TestCase):
     def test_reverse_aminoac_to_pinyin_and_dict(self):
         aminoac = detect_and_translate("你好，世界。", TONE_STYLES[2], custom_dict={})
