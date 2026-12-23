@@ -121,7 +121,7 @@ jobs:
           PY
           )"
           fi
-          flet build apk --yes --arch arm64 --build-version "$VERSION" --build-number "${GITHUB_RUN_NUMBER}"
+          flet build apk --yes --arch arm64-v8a --build-version "$VERSION" --build-number "${GITHUB_RUN_NUMBER}"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v7
