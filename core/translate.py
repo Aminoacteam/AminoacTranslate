@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import sys
 import unicodedata
 
 import jieba
@@ -24,18 +25,35 @@ TONE_STYLES = [
 ]
 
 
+def _bundled_custom_dict_path() -> str:
+    candidates = [
+        os.path.join(PROJECT_ROOT, "Aminoac", "custom_dict.json"),
+        os.path.join(PROJECT_ROOT, "custom_dict.json"),
+    ]
+    return next((p for p in candidates if os.path.exists(p)), candidates[0])
+
+
+def get_custom_dict_path(file_path=None) -> str:
+    """返回自定义词典的读写路径（移动端/打包 EXE 使用可写目录，源码使用 Aminoac/custom_dict.json）。"""
+    if file_path is not None:
+        return file_path
+    app_storage = os.environ.get("FLET_APP_STORAGE_DATA")
+    if app_storage:
+        return os.path.join(app_storage, "custom_dict.json")
+    if getattr(sys, "frozen", False):
+        return os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "custom_dict.json")
+    return _bundled_custom_dict_path()
+
+
 def load_custom_dict(file_path=None):
     """加载自定义翻译字典并更新 jieba 词典。"""
-    if file_path is None:
-        candidates = [
-            os.path.join(PROJECT_ROOT, "Aminoac", "custom_dict.json"),
-            os.path.join(PROJECT_ROOT, "custom_dict.json"),
-        ]
-        file_path = next((p for p in candidates if os.path.exists(p)), candidates[0])
+    resolved = get_custom_dict_path(file_path)
+    if file_path is None and not os.path.exists(resolved):
+        resolved = _bundled_custom_dict_path()
 
     try:
-        if os.path.exists(file_path):
-            with open(file_path, "r", encoding="utf-8") as f:
+        if os.path.exists(resolved):
+            with open(resolved, "r", encoding="utf-8") as f:
                 data = json.load(f)
             if not isinstance(data, dict):
                 return {}
@@ -49,6 +67,44 @@ def load_custom_dict(file_path=None):
 
 
 CUSTOM_TRANSLATION_DICT = load_custom_dict()
+
+
+def save_custom_dict(custom_dict: dict, file_path=None) -> str:
+    """保存自定义词典到 JSON 文件并同步更新内存词典与 jieba 分词词库。"""
+    cleaned = {
+        str(k).strip(): str(v).strip()
+        for k, v in custom_dict.items()
+        if str(k).strip()
+    }
+    target = get_custom_dict_path(file_path)
+    os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as f:
+        json.dump(cleaned, f, ensure_ascii=False, indent=4)
+
+    # 仅在修改默认词典路径时原地同步全局 CUSTOM_TRANSLATION_DICT
+    if file_path is None:
+        removed_words = set(CUSTOM_TRANSLATION_DICT.keys()) - set(cleaned.keys())
+        for word in removed_words:
+            try:
+                jieba.del_word(word)
+            except Exception:
+                pass
+        CUSTOM_TRANSLATION_DICT.clear()
+        CUSTOM_TRANSLATION_DICT.update(cleaned)
+
+    for word in cleaned.keys():
+        jieba.add_word(word)
+    return target
+
+
+def reload_custom_dict(file_path=None) -> dict:
+    """重新从磁盘加载自定义词典；默认路径下原地更新全局字典。"""
+    fresh = load_custom_dict(file_path)
+    if file_path is None:
+        CUSTOM_TRANSLATION_DICT.clear()
+        CUSTOM_TRANSLATION_DICT.update(fresh)
+        return CUSTOM_TRANSLATION_DICT
+    return fresh
 
 _PUNCT_ONLY_RE = re.compile(r"^[\s，,。\.！!？?；;：:、（）()\[\]【】“”\"'‘’—…·\-]+$")
 _SENTENCE_SPLIT_RE = re.compile(r"[^。！？!?\n]+(?:[。！？!?]+|$)")

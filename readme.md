@@ -10,9 +10,10 @@
   - **古韵**（`Style.TONE`）：保留声调符号，如 `nǐ`
   - **音韵**（`Style.TONE2`）：数字标调，如 `ni3`
   - **无声调**（`Style.NORMAL`）：移除声调符号，如 `ni`
-- **多句、段落与自定义词典**：支持带标点多句/多段落翻译、长句切分，以及 `Aminoac/custom_dict.json` 自定义词典直译
-- **文档翻译**：支持导入 `.pdf`、`.docx`、`.txt`（自动探测 UTF-8 / GB18030 等编码），导出为 `.txt`
-- **历史记录**：自动保存最近 20 条记录到 `output/translation_history.json`，保留原始时间戳与完整文本；Flet 版支持恢复到编辑区、复制译文和清空历史
+- **多句、段落与自定义词典**：支持带标点多句/多段落翻译、长句切分；Flet 版内置自定义词典管理弹窗（增删改查、实时生效并持久化）
+- **文档与字幕翻译**：支持导入 `.pdf`、`.docx`、`.txt`（自动探测 UTF-8 / GB18030 等编码）以及 **`.srt` / `.vtt` 字幕**（保留序号、时间轴、`WEBVTT` 头与注释，导出保留原字幕格式）
+- **历史记录**：自动保存最近 20 条记录到 `output/translation_history.json`，保留原始时间戳与完整文本；Flet 版支持**实时搜索**、**单条删除**、恢复到编辑区、复制译文与清空历史
+- **主题与快捷键**：Flet 版支持浅色/深色模式切换与 `Ctrl+Enter` 快速翻译
 - **倒放朗读**：通过 `pyttsx3` 合成语音并用 `pydub` 倒放（依次尝试 `winsound`、`playsound`、`pydub.playback.play`），后台线程安全执行并自动清理临时文件
 - **双端界面**：保留 Tkinter 版（`Aminoac/main.py`）的同时提供基于 Flet 0.85.3 的新版桌面界面（`flet_Main.py`）
 
@@ -27,8 +28,9 @@ AminoacTranslate/
 │   ├── custom_dict.json      # 自定义词典文件
 │   └── requirements.txt      # 依赖列表
 ├── core/
-│   ├── translate.py          # 分词、拼音转换、倒序翻译逻辑
-│   ├── file_io.py            # PDF/DOCX/TXT 读取、编码探测与批量翻译
+│   ├── translate.py          # 分词、拼音转换、倒序翻译与自定义词典读写
+│   ├── subtitle.py           # SRT / WebVTT 字幕解析与翻译
+│   ├── file_io.py            # PDF/DOCX/TXT/SRT/VTT 读取、编码探测与批量翻译
 │   ├── history.py            # 历史记录模型与 JSON 持久化
 │   └── audio.py              # TTS、线程安全 COM 初始化与音频倒放
 ├── gui/

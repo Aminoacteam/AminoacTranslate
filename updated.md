@@ -9,6 +9,7 @@
 - 对齐 `Aminoac/requirements.txt` 与 `Aminoac/check.py`
 - 新增 `tests/test_core.py` 单元测试与 GitHub Actions CI/Windows 打包工作流
 - 拆分移动端依赖（新增 `pyproject.toml`，对 PDF/DOCX/TTS/`pyperclip` 改为可选导入），适配 Flet 移动端竖屏布局与 `FLET_APP_STORAGE_DATA` 存储路径，并在 CI 中新增 `build-android`（APK）构建任务
+- 新增 Flet 功能增强：自定义词典管理弹窗（实时增删改查并持久化）、`.srt`/`.vtt` 字幕翻译（保留时间轴并原格式导出）、历史记录搜索与单条删除、深色/浅色主题切换及 `Ctrl+Enter` 快捷翻译
 
 ## 更新日志 （2026-07-11）
 - 添加虚拟环境

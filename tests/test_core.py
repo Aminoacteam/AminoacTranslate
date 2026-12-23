@@ -9,12 +9,15 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import core.history as history_mod
-from core.file_io import process_file, supported_extensions
+from core.file_io import process_file, process_file_to_text, supported_extensions
 from core.history import HistoryRecord, load_history, save_history
+from core.subtitle import is_subtitle_file, translate_srt, translate_vtt
 from core.translate import (
     TONE_STYLES,
     detect_and_translate,
+    reload_custom_dict,
     reverse_pinyin_translation,
+    save_custom_dict,
     split_long_text,
     translate_with_punctuation,
 )
@@ -121,13 +124,70 @@ class TestHistory(unittest.TestCase):
 
 
 class TestPlatformCompatibility(unittest.TestCase):
-    def test_supported_extensions_always_includes_txt(self):
-        self.assertIn("txt", supported_extensions())
+    def test_supported_extensions_always_includes_txt_and_subtitles(self):
+        exts = supported_extensions()
+        self.assertIn("txt", exts)
+        self.assertIn("srt", exts)
+        self.assertIn("vtt", exts)
 
     def test_audio_module_imports_cleanly_without_desktop_deps(self):
         import core.audio as audio_mod
 
         self.assertIsInstance(audio_mod.TTS_AVAILABLE, bool)
+
+
+class TestSubtitle(unittest.TestCase):
+    def test_translate_srt_preserves_structure(self):
+        srt = (
+            "1\n"
+            "00:00:01,000 --> 00:00:03,500\n"
+            "你好世界\n"
+            "今天很好！\n\n"
+            "2\n"
+            "00:00:04,000 --> 00:00:06,000\n"
+            "4 3\n"
+        )
+        out = translate_srt(srt, TONE_STYLES[2])
+        self.assertIn("1\n00:00:01,000 --> 00:00:03,500\nEijihs oahin\n", out)
+        self.assertIn("2\n00:00:04,000 --> 00:00:06,000\nWorld Hello\n", out)
+        self.assertIn("！", out)
+
+    def test_translate_vtt_preserves_header_note_and_settings(self):
+        vtt = (
+            "WEBVTT\n\n"
+            "NOTE 这是一条注释，不应被翻译\n\n"
+            "cue-1\n"
+            "00:00.000 --> 00:02.000 align:start position:10%\n"
+            "你好世界\n"
+        )
+        out = translate_vtt(vtt, TONE_STYLES[2])
+        self.assertTrue(out.startswith("WEBVTT\n\n"))
+        self.assertIn("NOTE 这是一条注释，不应被翻译", out)
+        self.assertIn("cue-1\n00:00.000 --> 00:02.000 align:start position:10%\nEijihs oahin\n", out)
+
+    def test_process_file_to_text_subtitle(self):
+        with tempfile.TemporaryDirectory() as td:
+            srt_path = os.path.join(td, "sample.srt")
+            with open(srt_path, "w", encoding="utf-8") as f:
+                f.write("1\n00:00:01,000 --> 00:00:02,000\n4 3\n")
+            self.assertTrue(is_subtitle_file(srt_path))
+            self.assertEqual(
+                process_file_to_text(srt_path, TONE_STYLES[2]),
+                "1\n00:00:01,000 --> 00:00:02,000\nWorld Hello\n",
+            )
+
+
+class TestCustomDictPersistence(unittest.TestCase):
+    def test_save_and_reload_custom_dict(self):
+        with tempfile.TemporaryDirectory() as td:
+            dict_path = os.path.join(td, "custom_dict.json")
+            save_custom_dict({"测试词": "TestOut", "  ": "Ignored"}, file_path=dict_path)
+            loaded = reload_custom_dict(file_path=dict_path)
+            self.assertEqual(loaded, {"测试词": "TestOut"})
+            self.assertEqual(
+                detect_and_translate("测试词", TONE_STYLES[2], custom_dict=loaded),
+                "TestOut",
+            )
 
 
 if __name__ == "__main__":

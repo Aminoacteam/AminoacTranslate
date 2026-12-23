@@ -2,6 +2,7 @@
 import importlib.util
 import os
 
+from .subtitle import is_subtitle_file, translate_srt, translate_vtt
 from .translate import (
     CUSTOM_TRANSLATION_DICT,
     detect_and_translate,
@@ -23,12 +24,13 @@ __all__ = [
     "load_custom_dict",
     "translate_docx",
     "process_file",
+    "process_file_to_text",
 ]
 
 
 def supported_extensions():
     """返回当前环境支持导入翻译的文件扩展名（不含点号）。"""
-    exts = ["txt"]
+    exts = ["txt", "srt", "vtt"]
     if DOCX_SUPPORT:
         exts.insert(0, "docx")
     if PDF_SUPPORT:
@@ -135,10 +137,25 @@ def translate_docx(input_path: str, output_path: str, tone_style, custom_dict=No
                 f.write(translated + "\n")
 
 
+def _read_raw_text(file_path: str) -> str:
+    with open(file_path, "rb") as f:
+        raw_data = f.read()
+    encoding = _detect_encoding(raw_data)
+    return raw_data.decode(encoding, errors="replace")
+
+
 def process_file(file_path: str, tone_style, custom_dict=None):
-    """读取 PDF/DOCX/TXT 文件并返回翻译后的文本片段列表。"""
+    """读取 PDF/DOCX/TXT/SRT/VTT 文件并返回翻译后的文本片段列表。"""
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     ext = os.path.splitext(file_path)[1].lower()
+    if is_subtitle_file(file_path):
+        raw_text = _read_raw_text(file_path)
+        translated_sub = (
+            translate_vtt(raw_text, tone_style, active_dict)
+            if ext == ".vtt"
+            else translate_srt(raw_text, tone_style, active_dict)
+        )
+        return [block for block in translated_sub.strip("\n").split("\n\n") if block]
     if ext == ".pdf":
         content = read_pdf(file_path)
     elif ext == ".docx":
@@ -153,3 +170,12 @@ def process_file(file_path: str, tone_style, custom_dict=None):
             for segment in segments:
                 translated.append(detect_and_translate(segment, tone_style, active_dict))
     return translated
+
+
+def process_file_to_text(file_path: str, tone_style, custom_dict=None) -> str:
+    """读取并翻译文件为可直接保存的完整字符串（保留字幕格式）。"""
+    blocks = process_file(file_path, tone_style, custom_dict=custom_dict)
+    joined = "\n\n".join(b for b in blocks if b)
+    if is_subtitle_file(file_path) and joined:
+        return joined + "\n"
+    return joined
