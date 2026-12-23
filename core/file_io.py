@@ -1,37 +1,29 @@
-"""
-文件读写操作模块
-"""
-import json
+"""File IO utilities for reading documents and preparing text for translation."""
 import os
-import re
 
 import docx
-import jieba
 import pdfplumber
 from docx import Document
 
-from .translate import reverse_pinyin_translation, translate_with_punctuation
+from .translate import (
+    CUSTOM_TRANSLATION_DICT,
+    detect_and_translate,
+    load_custom_dict,
+    split_long_text,
+    translate_with_punctuation,
+)
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
-def _resolve_custom_dict_path(file_path=None):
-    """根据项目结构解析自定义词典路径。"""
-    if file_path:
-        return file_path
-
-    candidates = [
-        os.path.join(PROJECT_ROOT, "Aminoac", "custom_dict.json"),
-        os.path.join(PROJECT_ROOT, "custom_dict.json"),
-        "custom_dict.json",
-    ]
-    for candidate in candidates:
-        if os.path.exists(candidate):
-            return candidate
-    return os.path.join(PROJECT_ROOT, "Aminoac", "custom_dict.json")
+__all__ = [
+    "read_pdf",
+    "read_word",
+    "read_text",
+    "load_custom_dict",
+    "translate_docx",
+    "process_file",
+]
 
 
-def read_pdf(file_path):
+def read_pdf(file_path: str):
     """读取 PDF 文件内容。"""
     content = []
     with pdfplumber.open(file_path) as pdf:
@@ -42,8 +34,8 @@ def read_pdf(file_path):
     return [line.strip() for line in content if line.strip()]
 
 
-def read_word(file_path):
-    """读取 Word 文件内容。"""
+def read_word(file_path: str):
+    """读取 Word 文档段落内容。"""
     content = []
     doc = docx.Document(file_path)
     for paragraph in doc.paragraphs:
@@ -52,77 +44,84 @@ def read_word(file_path):
     return content
 
 
-def load_custom_dict(file_path=None):
-    """加载自定义翻译字典并更新 jieba 词典。"""
-    resolved_path = _resolve_custom_dict_path(file_path)
+def _detect_encoding(raw_data: bytes) -> str:
+    """探测文本编码：优先精确匹配 BOM / UTF-8 / GB18030，再回退到自动探测。"""
+    if raw_data.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
+        return "utf-32"
+    if raw_data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "utf-16"
+
+    for enc in ("utf-8-sig", "utf-8"):
+        try:
+            raw_data.decode(enc)
+            return enc
+        except UnicodeDecodeError:
+            continue
+
     try:
-        if os.path.exists(resolved_path):
-            with open(resolved_path, "r", encoding="utf-8") as handle:
-                custom_dict = json.load(handle)
-                for word in custom_dict.keys():
-                    jieba.add_word(word)
-                return custom_dict
-        return {}
-    except Exception as exc:
-        print(f"加载自定义字典失败: {exc}")
-        return {}
+        raw_data.decode("gb18030")
+        return "gb18030"
+    except UnicodeDecodeError:
+        pass
+
+    try:
+        from charset_normalizer import from_bytes
+
+        best = from_bytes(raw_data).best()
+        if best and best.encoding:
+            return best.encoding
+    except Exception:
+        pass
+
+    try:
+        import chardet  # type: ignore
+
+        detected = chardet.detect(raw_data)
+        if detected and detected.get("encoding"):
+            return detected["encoding"]
+    except Exception:
+        pass
+
+    return "utf-8"
 
 
-def split_long_text(text, max_length=50):
-    """将长文本按标点符号或固定长度分段。"""
-    sentences = re.split(r"(。|！|\!|\.|？|\?)", text)
-    segments = []
-    current_segment = ""
-    for sentence in sentences:
-        if len(current_segment) + len(sentence) <= max_length:
-            current_segment += sentence
-        else:
-            segments.append(current_segment)
-            current_segment = sentence
-    if current_segment:
-        segments.append(current_segment)
-    if not segments:
-        for i in range(0, len(text), max_length):
-            segments.append(text[i : i + max_length])
-    return segments
+def read_text(file_path: str):
+    """读取纯文本文件并自动识别编码。"""
+    with open(file_path, "rb") as f:
+        raw_data = f.read()
+    encoding = _detect_encoding(raw_data)
+    text = raw_data.decode(encoding, errors="replace")
+    return [line for line in text.splitlines() if line.strip()]
 
 
 def translate_docx(input_path: str, output_path: str, tone_style, custom_dict=None):
-    """翻译 Word 文档。"""
+    """翻译 Word 文档并导出为纯文本文件。"""
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     doc = Document(input_path)
-    with open(output_path, "w", encoding="utf-8") as handle:
+    with open(output_path, "w", encoding="utf-8") as f:
         for para in doc.paragraphs:
             if not para.text.strip():
-                handle.write("\n")
+                f.write("\n")
             else:
-                translated = translate_with_punctuation(para.text, tone_style, custom_dict)
-                handle.write(translated + "\n")
+                translated = translate_with_punctuation(para.text, tone_style, active_dict)
+                f.write(translated + "\n")
 
 
 def process_file(file_path: str, tone_style, custom_dict=None):
-    """读取文件并返回翻译后的分段内容。"""
-    if file_path.endswith(".pdf"):
+    """读取 PDF/DOCX/TXT 文件并返回翻译后的文本片段列表。"""
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    ext = os.path.splitext(file_path)[1].lower()
+    if ext == ".pdf":
         content = read_pdf(file_path)
-    elif file_path.endswith(".docx"):
+    elif ext == ".docx":
         content = read_word(file_path)
     else:
-        try:
-            import chardet
-
-            with open(file_path, "rb") as handle:
-                raw_data = handle.read()
-                detected = chardet.detect(raw_data)
-                encoding = detected["encoding"] if detected["encoding"] else "utf-8"
-        except Exception:
-            encoding = "utf-8"
-
-        with open(file_path, "r", encoding=encoding, errors="replace") as handle:
-            content = handle.read().split("\n")
+        content = read_text(file_path)
 
     translated = []
     for para in content:
         if para.strip():
             segments = split_long_text(para)
             for segment in segments:
-                translated.append(reverse_pinyin_translation(segment, tone_style, custom_dict))
+                translated.append(detect_and_translate(segment, tone_style, active_dict))
     return translated

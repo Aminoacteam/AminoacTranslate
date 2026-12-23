@@ -1,0 +1,22 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments & vendored libraries
+.venv/
+venv/
+env/
+Aminoac/Libs/
+Aminoac/libs/
+
+# Runtime output & temporary files
+output/
+Aminoac/output/
+Aminoac/outputtest/
+*.wav
+*.log
+
+# IDE / OS
+.DS_Store
+Thumbs.db
