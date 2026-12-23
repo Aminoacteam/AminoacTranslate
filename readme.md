@@ -45,6 +45,7 @@
 | 自定义词典直译 | `4 3` | `World Hello` | 默认词典含 `4: Hello`、`3: World` |
 | 逆向还原（`⇄`） | `Eijihs， oahin。` | `nihao， shijie。` | 逆向还原为正常词序拼音 |
 | 逆向还原（词典反查） | `World Hello` | `4 3` | 命中自定义词典时反查原文 |
+| 成对括号/引号保护 | `测试（你好）` | `（oahin） ihsec` | 反转词序时同步翻转括号方向 |
 
 ## 📁 项目结构
 
@@ -57,29 +58,34 @@ AminoacTranslate/
 │   ├── onboarding.py         # 初次启动动画引导弹窗（AnimatedSwitcher）
 │   └── dialogs.py            # 规则偏好、词典、朗读设置、逐词对照与批量汇总弹窗
 ├── Aminoac/
-│   ├── main.py               # Tkinter 桌面入口（保留）
+│   ├── main.py               # Tkinter 桌面入口（已停止维护，仅存档）
 │   ├── check.py              # 依赖检查与自动安装脚本
 │   ├── custom_dict.json      # 默认自定义词典文件
 │   └── requirements.txt      # 桌面端依赖列表
 ├── core/
 │   ├── version.py            # 统一版本号读取（以 pyproject.toml 为唯一来源）
-│   ├── settings.py           # 用户偏好持久化（风格/主题/模式/规则/朗读/历史上限）
+│   ├── settings.py           # 用户偏好持久化（风格/主题/模式/规则/朗读/历史上限/新手引导）
 │   ├── community_dict.py     # GitHub 静态社区词库拉取与合并导入
-│   ├── translate.py          # 分词、拼音转换、逆向还原、逐词对照与词典读写/导入导出
+│   ├── translate.py          # 分词、拼音转换、括号翻转、逆向还原、逐词对照与词典读写/导入导出
 │   ├── subtitle.py           # SRT / WebVTT 字幕解析与翻译
-│   ├── file_io.py            # 文档/字幕读取、编码探测、.docx 样式/表格保留与批量翻译
-│   ├── history.py            # 历史记录模型、JSON 持久化与 CSV/JSON/TXT 导出
+│   ├── file_io.py            # 文档/字幕读取、编码探测、DOCX/PDF 原格式分页导出、批量与 ZIP 打包
+│   ├── history.py            # 历史记录模型、置顶裁剪、JSON 持久化与 CSV/JSON/TXT 导出
 │   ├── audio.py              # 桌面端 TTS 枚举、语速/倒放合成、WAV 导出与后端探测
 │   └── mobile_audio.py       # 移动端 TTS/音频（纯 Python WAV 倒放、Android TTS 桥接、可选 gTTS/flet-audio）
 ├── gui/
-│   └── main_window.py        # Tkinter 主界面
+│   └── main_window.py        # Tkinter 主界面（已停止维护，仅存档）
 ├── assets/                   # 应用图标（icon.png / icon.ico / icon.icns）
 ├── dicts/                    # 社区共享词库（index.json 及各主题 JSON）
 ├── tests/
-│   ├── test_core.py          # 单元测试（unittest / pytest，31+ 用例）
-│   └── fixtures/sample_zh.pdf # 真实多页中文 PDF 实测样本
-├── pyproject.toml            # Flet 打包、版本唯一来源与移动端依赖拆分配置
-├── .github/workflows/ci.yml  # 测试、Windows / macOS / Android 打包与 Release 工作流
+│   ├── test_core.py          # 单元测试（unittest / pytest，39 个用例）
+│   └── fixtures/             # 实测样本（UTF-8 / GB18030 TXT、DOCX、2 页中文 PDF）
+├── pyproject.toml            # Flet 打包、版本唯一来源与移动端/Android 依赖配置
+├── .github/
+│   ├── workflows/
+│   │   ├── ci.yml            # 测试、Windows / macOS / Android 打包与 Release
+│   │   └── deploy-web.yml    # GitHub Pages 静态网页版构建与部署
+│   ├── ISSUE_TEMPLATE/       # Bug / 功能 / 社区词库投稿表单模板
+│   └── PULL_REQUEST_TEMPLATE.md
 ├── updated.md                # 更新日志
 ├── readme.md                 # 项目说明
 └── LICENSE                   # 开源协议
@@ -144,11 +150,17 @@ python -m unittest discover -s tests -v
     - **关闭标签页后的历史/偏好永久保存**（Pyodide 内存文件系统刷新后会重置）
 - **自动发布 Release**：推送 `v*` 标签（如 `git tag v2.4.0 && git push origin v2.4.0`）时，CI 会自动将构建产物发布到对应的 GitHub Release（`release` 任务使用 `gh` CLI 与 `actions/download-artifact@v8`）。
 
+## 🤝 社区词库投稿与维护
+
+- **普通用户投稿**：在软件「词典」弹窗点击 **投稿词库**（或直接打开仓库 Issue 选择「社区词库投稿」），粘贴或上传导出的 JSON / CSV 文件即可，无需使用 Git。
+- **维护者收录**：审核后将 JSON 词库放入 `dicts/` 目录，并在 [dicts/index.json](dicts/index.json) 中登记 `id`、`name`、`description`、`file` 与 `count`；推送后客户端「在线词库」即可拉取并一键合并导入。
+
 ## 📝 注意事项
 
 - 若桌面端语音合成或文件读写遇到权限问题，可尝试以管理员权限启动。
-- 桌面端本地朗读依赖系统已安装的中文 TTS 语音引擎。
+- 桌面端本地朗读依赖系统已安装的中文 TTS 语音引擎；PDF 导出依赖可选桌面包 `reportlab` 及系统中文/拉丁字体（缺失大写声调字形时自动回退拉丁字体）。
 - Android 离线倒放朗读需运行在包含 `pyjnius` 的 Android 打包环境且设备已安装中文 TTS 语音包；在线 `gTTS` 模式仅支持正常语速播放/导出 MP3（需联网）。
+- 旧版 Tkinter 代码已保留在 `main` 并打本地存档标签 `archive/tkinter-final`，不再随 CI 打包。
 
 ## 📄 许可证
 
