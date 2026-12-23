@@ -23,11 +23,29 @@ try:
 except ImportError:
     playsound = None
 
+from .mobile_audio import (
+    FLET_AUDIO_AVAILABLE,
+    GTTS_AVAILABLE,
+    android_tts_available,
+    detect_mobile_audio_backend,
+    reverse_wav_file,
+    speak_android_native,
+    synthesize_android_wav,
+    synthesize_gtts_mp3,
+)
+
 TTS_AVAILABLE = (
     pyttsx3 is not None
     and AudioSegment is not None
     and sys.platform not in ("android", "ios")
 )
+
+
+def get_audio_backend() -> str:
+    """探测当前平台首选音频后端：'desktop' | 'android_tts' | 'gtts' | 'none'。"""
+    if TTS_AVAILABLE:
+        return "desktop"
+    return detect_mobile_audio_backend()
 
 _CHINESE_VOICE_KEYWORDS = (
     "chinese",

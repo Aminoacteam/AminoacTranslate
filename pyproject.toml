@@ -21,6 +21,10 @@ desktop = [
     "playsound==1.2.2",
     "pywin32>=300; sys_platform == 'win32'",
 ]
+mobile-audio = [
+    "flet-audio>=0.85.3",
+    "gTTS>=2.5.0",
+]
 
 [tool.flet]
 org = "com.aminoacteam"

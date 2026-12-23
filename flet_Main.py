@@ -12,11 +12,16 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from core.audio import (
-    TTS_AVAILABLE,
+    FLET_AUDIO_AVAILABLE,
+    get_audio_backend,
     list_tts_voices,
+    speak_android_native,
     speak_text_in_thread,
+    synthesize_android_wav,
     synthesize_audio,
+    synthesize_gtts_mp3,
 )
+from core.mobile_audio import play_with_flet_audio
 from core.file_io import (
     DOCX_SUPPORT,
     batch_translate_files,
@@ -93,7 +98,10 @@ def main(page: ft.Page):
     shortcut_label = "⌘+Enter" if is_macos else "Ctrl+Enter"
     allowed_exts = supported_extensions()
     ext_label = " / ".join(ext.upper() for ext in allowed_exts)
-    tts_enabled = TTS_AVAILABLE and not is_mobile
+    audio_backend = get_audio_backend()
+    if is_mobile and audio_backend == "desktop":
+        audio_backend = "none"
+    tts_enabled = audio_backend != "none"
 
     user_settings = load_settings()
     is_dark = user_settings["theme_mode"] == "dark"
@@ -846,7 +854,7 @@ def main(page: ft.Page):
     async def speak_click(e):
         nonlocal is_speaking
         if not tts_enabled:
-            notify("当前平台/环境暂不支持倒放朗读")
+            notify("当前平台/环境暂不支持朗读")
             return
         text = (input_field.value or "").strip() or (output_field.value or "").strip()
         if not text:
@@ -856,24 +864,53 @@ def main(page: ft.Page):
             notify("正在朗读中，请稍候")
             return
 
-        mode_label = "倒放朗读" if tts_settings["reverse"] else "原音朗读"
         is_speaking = True
         speak_button.disabled = True
+        mode_label = (
+            "倒放朗读" if (tts_settings["reverse"] and audio_backend != "gtts") else "原音朗读"
+        )
         set_busy(True, f"正在生成并{mode_label}...")
 
-        def _run_tts():
-            with audio_lock:
-                speak_text_in_thread(
-                    text,
-                    TEMP_AUDIO,
-                    HISTORY_DIR,
-                    voice_id=tts_settings["voice_id"],
-                    rate=tts_settings["rate"],
-                    reverse=tts_settings["reverse"],
-                )
-
         try:
-            await asyncio.to_thread(_run_tts)
+            if audio_backend == "desktop":
+                def _run_tts():
+                    with audio_lock:
+                        speak_text_in_thread(
+                            text,
+                            TEMP_AUDIO,
+                            HISTORY_DIR,
+                            voice_id=tts_settings["voice_id"],
+                            rate=tts_settings["rate"],
+                            reverse=tts_settings["reverse"],
+                        )
+
+                await asyncio.to_thread(_run_tts)
+            elif audio_backend == "android_tts":
+                if not tts_settings["reverse"]:
+                    await asyncio.to_thread(speak_android_native, text, tts_settings["rate"])
+                elif FLET_AUDIO_AVAILABLE:
+                    os.makedirs(HISTORY_DIR, exist_ok=True)
+                    wav_path = os.path.join(HISTORY_DIR, "android_reversed.wav")
+                    await asyncio.to_thread(
+                        synthesize_android_wav,
+                        text,
+                        wav_path,
+                        tts_settings["rate"],
+                        True,
+                    )
+                    await play_with_flet_audio(page, wav_path)
+                else:
+                    notify("倒放播放需安装可选包 flet-audio；当前可先在设置中导出倒放 WAV")
+                    return
+            elif audio_backend == "gtts":
+                if not FLET_AUDIO_AVAILABLE:
+                    notify("在线朗读播放需安装可选包 flet-audio；当前可先在设置中导出 MP3")
+                    return
+                os.makedirs(HISTORY_DIR, exist_ok=True)
+                mp3_path = os.path.join(HISTORY_DIR, "mobile_gtts.mp3")
+                await asyncio.to_thread(synthesize_gtts_mp3, text, mp3_path)
+                await play_with_flet_audio(page, mp3_path)
+
             status_text.value = "朗读完成"
             status_text.color = palette["muted"]
         except Exception as exc:
@@ -942,26 +979,42 @@ def main(page: ft.Page):
         if not text:
             notify("没有可导出语音的内容")
             return
-        default_name = "aminoac_reversed.wav" if tts_settings["reverse"] else "aminoac_original.wav"
+        is_mp3 = audio_backend == "gtts"
+        ext = "mp3" if is_mp3 else "wav"
+        default_name = (
+            "aminoac_gtts.mp3"
+            if is_mp3
+            else ("aminoac_reversed.wav" if tts_settings["reverse"] else "aminoac_original.wav")
+        )
         save_path = await file_picker.save_file(
-            dialog_title="导出 WAV 音频",
+            dialog_title=f"导出 {ext.upper()} 音频",
             file_name=default_name,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["wav"],
+            allowed_extensions=[ext],
         )
         if not save_path:
             return
-        set_busy(True, "正在合成并导出 WAV...")
+        set_busy(True, f"正在合成并导出 {ext.upper()}...")
 
         def _export():
             with audio_lock:
-                synthesize_audio(
-                    text,
-                    save_path,
-                    voice_id=tts_settings["voice_id"],
-                    rate=tts_settings["rate"],
-                    reverse=tts_settings["reverse"],
-                )
+                if audio_backend == "desktop":
+                    synthesize_audio(
+                        text,
+                        save_path,
+                        voice_id=tts_settings["voice_id"],
+                        rate=tts_settings["rate"],
+                        reverse=tts_settings["reverse"],
+                    )
+                elif audio_backend == "android_tts":
+                    synthesize_android_wav(
+                        text,
+                        save_path,
+                        rate=tts_settings["rate"],
+                        reverse=tts_settings["reverse"],
+                    )
+                elif audio_backend == "gtts":
+                    synthesize_gtts_mp3(text, save_path)
 
         try:
             await asyncio.to_thread(_export)

@@ -316,11 +316,42 @@ class TestPlatformCompatibility(unittest.TestCase):
         self.assertEqual(read_app_version(os.path.join(PROJECT_ROOT, "nonexistent.toml")), APP_VERSION)
 
     def test_audio_helpers_safe_signature(self):
-        from core.audio import list_tts_voices, synthesize_audio
+        from core.audio import get_audio_backend, list_tts_voices, synthesize_audio
 
+        self.assertIn(get_audio_backend(), ("desktop", "android_tts", "gtts", "none"))
         self.assertIsInstance(list_tts_voices(), list)
         with self.assertRaises(ValueError):
             synthesize_audio("   ", os.path.join(tempfile.gettempdir(), "unused.wav"))
+
+    def test_pure_python_reverse_wav_file(self):
+        import struct
+        import wave
+        from core.mobile_audio import _rate_to_android_scale, reverse_wav_file
+
+        self.assertEqual(_rate_to_android_scale(100), 0.62)
+        self.assertEqual(_rate_to_android_scale(160), 1.0)
+        self.assertEqual(_rate_to_android_scale(260), 1.6)
+
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "src.wav")
+            rev = os.path.join(td, "rev.wav")
+            restored = os.path.join(td, "restored.wav")
+            samples = [100, -200, 300, -400, 500]
+            with wave.open(src, "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(16000)
+                wf.writeframes(struct.pack("<5h", *samples))
+
+            reverse_wav_file(src, rev)
+            with wave.open(rev, "rb") as wf:
+                rev_samples = list(struct.unpack("<5h", wf.readframes(5)))
+            self.assertEqual(rev_samples, samples[::-1])
+
+            reverse_wav_file(rev, restored)
+            with wave.open(restored, "rb") as wf:
+                back_samples = list(struct.unpack("<5h", wf.readframes(5)))
+            self.assertEqual(back_samples, samples)
 
 
 class TestSubtitle(unittest.TestCase):
