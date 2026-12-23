@@ -19,9 +19,11 @@ from core.audio import (
 )
 from core.file_io import (
     DOCX_SUPPORT,
+    batch_translate_files,
     export_docx,
     process_file_to_text,
     supported_extensions,
+    translate_docx_to_docx,
 )
 from core.history import (
     HISTORY_DIR,
@@ -117,7 +119,7 @@ def main(page: ft.Page):
     is_speaking = False
     tts_settings = {"voice_id": None, "rate": 160, "reverse": True, "voices_loaded": False}
     translation_options = dict(DEFAULT_TRANSLATION_OPTIONS)
-    export_state = {"name": "translated.txt", "ext": "txt"}
+    export_state = {"name": "translated.txt", "ext": "txt", "source_path": None}
 
     # Flet 0.85+：FilePicker 作为 Service 注册到 page.services
     file_picker = ft.FilePicker()
@@ -474,6 +476,7 @@ def main(page: ft.Page):
             output_field.value = translated
             export_state["name"] = "translated.txt"
             export_state["ext"] = "txt"
+            export_state["source_path"] = None
             status_text.value = "翻译完成"
             status_text.color = palette["muted"]
             record_history(source_text, translated, style)
@@ -489,6 +492,7 @@ def main(page: ft.Page):
         char_count_text.value = "0 字符"
         export_state["name"] = "translated.txt"
         export_state["ext"] = "txt"
+        export_state["source_path"] = None
         status_text.value = "已清空"
         status_text.color = palette["muted"]
         page.update()
@@ -526,19 +530,103 @@ def main(page: ft.Page):
             if is_sub:
                 export_state["name"] = f"{stem}_aminoac.{ext}"
                 export_state["ext"] = ext
+                export_state["source_path"] = file_path
                 tag = "[字幕]"
             elif ext == "docx" and DOCX_SUPPORT:
                 export_state["name"] = f"{stem}_aminoac.docx"
                 export_state["ext"] = "docx"
+                export_state["source_path"] = file_path
                 tag = "[文档]"
             else:
                 export_state["name"] = f"{stem}_aminoac.txt"
                 export_state["ext"] = "txt"
+                export_state["source_path"] = file_path
                 tag = "[文档]"
             record_history(f"{tag} {file_name}", result_text, style)
             notify(f"{'字幕' if is_sub else '文档'}翻译完成：{file_name}")
         except Exception as exc:
             notify(f"文件翻译失败：{exc}", is_error=True)
+        finally:
+            set_busy(False)
+
+    async def batch_translate_click(e):
+        files = await file_picker.pick_files(
+            dialog_title="选择要批量翻译的文件",
+            file_type=ft.FilePickerFileType.CUSTOM,
+            allowed_extensions=allowed_exts,
+            allow_multiple=True,
+        )
+        if not files:
+            return
+
+        file_paths = [f.path for f in files if f.path]
+        if not file_paths:
+            notify("无法获取所选文件路径", is_error=True)
+            return
+
+        output_dir = await file_picker.get_directory_path(
+            dialog_title="选择批量翻译输出目录"
+        )
+        if not output_dir:
+            return
+
+        style = current_style()
+        opts_snapshot = dict(translation_options)
+        set_busy(True, f"准备批量翻译 {len(file_paths)} 个文件...")
+
+        loop = asyncio.get_running_loop()
+
+        def _on_progress(idx, total, name):
+            def _ui():
+                status_text.value = f"批量翻译 ({idx}/{total})：{name}"
+                page.update()
+
+            loop.call_soon_threadsafe(_ui)
+
+        try:
+            summary = await asyncio.to_thread(
+                batch_translate_files,
+                file_paths,
+                output_dir,
+                style,
+                None,
+                opts_snapshot,
+                _on_progress,
+            )
+            ok_list = summary["succeeded"]
+            err_list = summary["failed"]
+            lines = [f"成功：{len(ok_list)} 个，失败：{len(err_list)} 个", f"输出目录：{output_dir}", ""]
+            for _, dst in ok_list:
+                lines.append(f"✔ {os.path.basename(dst)}")
+            for src, err in err_list:
+                lines.append(f"✘ {os.path.basename(src)}：{err}")
+
+            result_summary = "\n".join(lines)
+            record_history(
+                f"[批量] {len(file_paths)} 个文件",
+                f"成功 {len(ok_list)} / 失败 {len(err_list)} → {output_dir}",
+                style,
+            )
+            page.show_dialog(
+                ft.AlertDialog(
+                    title=ft.Text("批量翻译完成", size=18, weight=ft.FontWeight.W_600),
+                    content=ft.Container(
+                        width=480,
+                        content=ft.Column(
+                            [ft.Text(result_summary, size=13, selectable=True)],
+                            scroll=ft.ScrollMode.AUTO,
+                            tight=True,
+                        ),
+                    ),
+                    actions=[ft.TextButton(content="确定", on_click=lambda _: page.pop_dialog())],
+                    actions_alignment=ft.MainAxisAlignment.END,
+                )
+            )
+            status_text.value = f"批量完成：成功 {len(ok_list)}，失败 {len(err_list)}"
+            status_text.color = palette["muted"] if not err_list else palette["error"]
+            page.update()
+        except Exception as exc:
+            notify(f"批量翻译失败：{exc}", is_error=True)
         finally:
             set_busy(False)
 
@@ -563,8 +651,19 @@ def main(page: ft.Page):
             return
         try:
             save_ext = os.path.splitext(save_path)[1].lower()
+            src_path = export_state.get("source_path")
             if save_ext == ".docx":
-                await asyncio.to_thread(export_docx, content, save_path)
+                if src_path and os.path.exists(src_path) and src_path.lower().endswith(".docx"):
+                    await asyncio.to_thread(
+                        translate_docx_to_docx,
+                        src_path,
+                        save_path,
+                        current_style(),
+                        None,
+                        dict(translation_options),
+                    )
+                else:
+                    await asyncio.to_thread(export_docx, content, save_path)
             else:
                 with open(save_path, "w", encoding="utf-8") as f:
                     f.write(content + ("\n" if save_ext in (".srt", ".vtt") else ""))
@@ -757,8 +856,14 @@ def main(page: ft.Page):
     upload_button = ft.IconButton(
         icon=ft.Icons.UPLOAD_FILE,
         icon_color=palette["muted"],
-        tooltip=f"导入并翻译文档/字幕 ({ext_label})",
+        tooltip=f"导入并翻译单个文档/字幕 ({ext_label})",
         on_click=translate_file_click,
+    )
+    batch_button = ft.IconButton(
+        icon=ft.Icons.LIBRARY_BOOKS,
+        icon_color=palette["muted"],
+        tooltip="批量翻译多个文件（DOCX 原格式导出，字幕保留时间轴）",
+        on_click=batch_translate_click,
     )
     clear_button = ft.IconButton(
         icon=ft.Icons.CLEAR,
@@ -864,7 +969,7 @@ def main(page: ft.Page):
             page.update()
 
     def restore_record(rec: HistoryRecord):
-        if not (rec.input.startswith("[文档] ") or rec.input.startswith("[字幕] ")):
+        if not rec.input.startswith(("[文档] ", "[字幕] ", "[批量] ")):
             input_field.value = rec.input
             char_count_text.value = f"{len(rec.input)} 字符"
         output_field.value = rec.output
@@ -1007,6 +1112,7 @@ def main(page: ft.Page):
                 ft.Row(
                     [
                         upload_button,
+                        batch_button,
                         clear_button,
                         ft.Container(expand=True),
                         char_count_text,
@@ -1094,7 +1200,7 @@ def main(page: ft.Page):
         translation_card.bgcolor = palette["surface"]
         translation_card.border = ft.Border.all(1, palette["border"])
         history_search_field.border_color = palette["border"]
-        for btn in (upload_button, clear_button, copy_button, save_button, rules_button, export_history_button, theme_button):
+        for btn in (upload_button, batch_button, clear_button, copy_button, save_button, rules_button, export_history_button, theme_button):
             btn.icon_color = palette["muted"]
         speak_button.icon_color = palette["muted"] if tts_enabled else palette["disabled"]
         tts_settings_button.icon_color = palette["muted"] if tts_enabled else palette["disabled"]

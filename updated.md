@@ -11,6 +11,9 @@
 - CI 新增 Android Release Keystore 正式签名支持（通过 GitHub Secrets 注入，未配置时自动回退 debug 签名）
 - 新增翻译规则选项弹窗（反转词序、反转句序、保留英文/数字原样、句首自动大写，实时重译）
 - 新增 `.docx` 段落结构保留导出与历史记录导出（CSV / JSON / TXT）
+- 升级 `translate_docx_to_docx()`：翻译 `.docx` 正文段落与表格单元格（含合并单元格去重），并尽量保留首 run 字体/加粗/字号/颜色样式；Flet 单文件导入 `.docx` 后导出优先走原格式保留路径
+- 新增多文件批量翻译（`batch_translate_files()` 与 Flet 批量按钮），支持实时进度、同名防覆盖、结果汇总弹窗与历史记录
+- 完成真实多页中文 PDF 样本（`tests/fixtures/sample_zh.pdf`）端到端提取与翻译实测并纳入单元测试
 
 ## 更新日志 （2026-12-23）
 - 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口

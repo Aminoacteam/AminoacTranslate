@@ -27,6 +27,7 @@ __all__ = [
     "translate_docx_to_docx",
     "process_file",
     "process_file_to_text",
+    "batch_translate_files",
 ]
 
 
@@ -162,10 +163,20 @@ def export_docx(text: str, output_path: str):
     doc.save(output_path)
 
 
+def _replace_paragraph_preserving_style(para, new_text: str):
+    """替换段落文本，尽量保留第一个有效 run 的字体/加粗/颜色/字号样式。"""
+    if para.runs:
+        para.runs[0].text = new_text
+        for run in para.runs[1:]:
+            run.text = ""
+    else:
+        para.text = new_text
+
+
 def translate_docx_to_docx(
     input_path: str, output_path: str, tone_style, custom_dict=None, options=None
 ):
-    """翻译 Word 文档并保留段落结构导出为新的 .docx 文件。"""
+    """翻译 Word 文档并保留段落样式与表格结构，导出为新的 .docx 文件。"""
     try:
         from docx import Document
     except ImportError as exc:
@@ -173,11 +184,30 @@ def translate_docx_to_docx(
 
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     doc = Document(input_path)
+
     for para in doc.paragraphs:
         if para.text.strip():
-            para.text = detect_and_translate(
+            translated = detect_and_translate(
                 para.text, tone_style, active_dict, options=options
             )
+            _replace_paragraph_preserving_style(para, translated)
+
+    seen_cells = set()
+    for table in doc.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                # 合并单元格会重复引用同一底层 _tc 元素，需去重避免重复翻译
+                cell_id = id(cell._tc)
+                if cell_id in seen_cells:
+                    continue
+                seen_cells.add(cell_id)
+                for para in cell.paragraphs:
+                    if para.text.strip():
+                        translated = detect_and_translate(
+                            para.text, tone_style, active_dict, options=options
+                        )
+                        _replace_paragraph_preserving_style(para, translated)
+
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     doc.save(output_path)
 
@@ -226,3 +256,66 @@ def process_file_to_text(file_path: str, tone_style, custom_dict=None, options=N
     if is_subtitle_file(file_path) and joined:
         return joined + "\n"
     return joined
+
+
+def _unique_output_path(output_dir: str, stem: str, ext: str, used_paths: set) -> str:
+    candidate = os.path.join(output_dir, f"{stem}_aminoac.{ext}")
+    counter = 2
+    while candidate.lower() in used_paths or os.path.exists(candidate):
+        candidate = os.path.join(output_dir, f"{stem}_aminoac_{counter}.{ext}")
+        counter += 1
+    used_paths.add(candidate.lower())
+    return candidate
+
+
+def batch_translate_files(
+    file_paths,
+    output_dir: str,
+    tone_style,
+    custom_dict=None,
+    options=None,
+    progress_callback=None,
+):
+    """批量翻译多个文件并输出到指定目录。
+
+    - .srt / .vtt 保留原字幕格式与时间轴
+    - .docx（若安装 python-docx）保留段落样式与表格结构直接导出为 .docx
+    - .pdf / .txt 导出为 .txt
+    """
+    os.makedirs(output_dir, exist_ok=True)
+    succeeded = []
+    failed = []
+    used_paths = set()
+    total = len(file_paths)
+
+    for idx, src_path in enumerate(file_paths, start=1):
+        file_name = os.path.basename(src_path)
+        stem, raw_ext = os.path.splitext(file_name)
+        ext = raw_ext.lstrip(".").lower()
+        if progress_callback:
+            progress_callback(idx, total, file_name)
+        try:
+            if ext == "docx" and DOCX_SUPPORT:
+                dst_path = _unique_output_path(output_dir, stem, "docx", used_paths)
+                translate_docx_to_docx(
+                    src_path, dst_path, tone_style, custom_dict=custom_dict, options=options
+                )
+            elif is_subtitle_file(src_path):
+                dst_path = _unique_output_path(output_dir, stem, ext, used_paths)
+                text = process_file_to_text(
+                    src_path, tone_style, custom_dict=custom_dict, options=options
+                )
+                with open(dst_path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            else:
+                dst_path = _unique_output_path(output_dir, stem, "txt", used_paths)
+                text = process_file_to_text(
+                    src_path, tone_style, custom_dict=custom_dict, options=options
+                )
+                with open(dst_path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            succeeded.append((src_path, dst_path))
+        except Exception as exc:
+            failed.append((src_path, str(exc)))
+
+    return {"succeeded": succeeded, "failed": failed}

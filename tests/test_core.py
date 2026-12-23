@@ -11,11 +11,15 @@ if PROJECT_ROOT not in sys.path:
 import core.history as history_mod
 from core.file_io import (
     DOCX_SUPPORT,
+    PDF_SUPPORT,
+    batch_translate_files,
     export_docx,
     process_file,
     process_file_to_text,
+    read_pdf,
     read_word,
     supported_extensions,
+    translate_docx_to_docx,
 )
 from core.history import HistoryRecord, export_history, load_history, save_history
 from core.subtitle import is_subtitle_file, translate_srt, translate_vtt
@@ -110,6 +114,93 @@ class TestFileIO(unittest.TestCase):
             docx_path = os.path.join(td, "out.docx")
             export_docx("第一段内容\n\n第二段内容", docx_path)
             self.assertEqual(read_word(docx_path), ["第一段内容", "第二段内容"])
+
+    @unittest.skipUnless(DOCX_SUPPORT, "python-docx not installed")
+    def test_translate_docx_to_docx_preserves_style_and_tables(self):
+        from docx import Document
+
+        with tempfile.TemporaryDirectory() as td:
+            src_path = os.path.join(td, "src.docx")
+            dst_path = os.path.join(td, "dst.docx")
+
+            doc = Document()
+            p = doc.add_paragraph()
+            run = p.add_run("你好世界")
+            run.bold = True
+            table = doc.add_table(rows=1, cols=2)
+            table.cell(0, 0).text = "4 3"
+            table.cell(0, 1).text = "今天很好！"
+            doc.save(src_path)
+
+            translate_docx_to_docx(src_path, dst_path, TONE_STYLES[2])
+
+            out = Document(dst_path)
+            self.assertEqual(out.paragraphs[0].text, "Eijihs oahin")
+            self.assertTrue(out.paragraphs[0].runs[0].bold)
+            self.assertEqual(out.tables[0].cell(0, 0).text, "World Hello")
+            self.assertIn("！", out.tables[0].cell(0, 1).text)
+
+    @unittest.skipUnless(PDF_SUPPORT, "pdfplumber not installed")
+    def test_process_real_chinese_pdf_fixture(self):
+        pdf_path = os.path.join(PROJECT_ROOT, "tests", "fixtures", "sample_zh.pdf")
+        lines = read_pdf(pdf_path)
+        self.assertGreaterEqual(len(lines), 5)
+        self.assertTrue(any("第一页" in line for line in lines))
+        self.assertTrue(any("第二页" in line for line in lines))
+
+        translated = process_file_to_text(
+            pdf_path, TONE_STYLES[2], options={"keep_ascii": True}
+        )
+        self.assertIn("Python", translated)
+        self.assertIn("2026", translated)
+        self.assertIn("World Hello", translated)
+        self.assertIn("pdfplumber", translated)
+
+    def test_batch_translate_files_mixed_and_partial_failure(self):
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = os.path.join(td, "out")
+            txt_path = os.path.join(td, "a.txt")
+            srt_path = os.path.join(td, "b.srt")
+            missing_path = os.path.join(td, "missing.txt")
+
+            with open(txt_path, "w", encoding="utf-8") as f:
+                f.write("4 3\n")
+            with open(srt_path, "w", encoding="utf-8") as f:
+                f.write("1\n00:00:01,000 --> 00:00:02,000\n你好世界\n")
+
+            inputs = [txt_path, srt_path, missing_path]
+            if DOCX_SUPPORT:
+                docx_path = os.path.join(td, "c.docx")
+                export_docx("你好世界", docx_path)
+                inputs.append(docx_path)
+
+            progress_calls = []
+            summary = batch_translate_files(
+                inputs,
+                out_dir,
+                TONE_STYLES[2],
+                progress_callback=lambda i, t, n: progress_calls.append((i, t, n)),
+            )
+
+            expected_ok = 3 if DOCX_SUPPORT else 2
+            self.assertEqual(len(summary["succeeded"]), expected_ok)
+            self.assertEqual(len(summary["failed"]), 1)
+            self.assertEqual(len(progress_calls), len(inputs))
+
+            # 验证输出文件扩展名与内容
+            out_names = {os.path.basename(dst) for _, dst in summary["succeeded"]}
+            self.assertIn("a_aminoac.txt", out_names)
+            self.assertIn("b_aminoac.srt", out_names)
+            if DOCX_SUPPORT:
+                self.assertIn("c_aminoac.docx", out_names)
+                self.assertEqual(
+                    read_word(os.path.join(out_dir, "c_aminoac.docx")),
+                    ["Eijihs oahin"],
+                )
+            with open(os.path.join(out_dir, "a_aminoac.txt"), "r", encoding="utf-8") as f:
+                self.assertEqual(f.read().strip(), "World Hello")
+            with open(os.path.join(out_dir, "b_aminoac.srt"), "r", encoding="utf-8") as f:
+                self.assertIn("00:00:01,000 --> 00:00:02,000\nEijihs oahin", f.read())
 
 
 class TestHistory(unittest.TestCase):
