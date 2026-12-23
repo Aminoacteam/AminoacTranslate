@@ -21,6 +21,7 @@
 - **文档、字幕与批量翻译**：
   - 支持 `.pdf`（已通过真实多页中文 PDF 样本实测）、`.docx`、`.txt`（自动探测 UTF-8 / GB18030 / UTF-16 / UTF-32）及 **`.srt` / `.vtt` 字幕**（保留序号、时间轴、`WEBVTT` 头与注释）
   - `.docx` 翻译后可直接导出为**保留首 run 样式与表格的 `.docx`**（合并单元格自动去重）
+  - `.pdf` 在安装可选桌面依赖 `reportlab` 且存在系统中文字体时支持**直接导出 `.pdf`**；未安装时自动回退导出 `.txt` / `.docx`
   - 支持**多文件批量翻译**：输出到指定目录、实时进度、防重名覆盖、结果汇总弹窗及**一键打包为 ZIP**
 - **历史记录**：自动保存并保留原始时间戳与完整文本；支持**置顶收藏**（不受上限裁剪与清空影响）、**实时搜索**、**单条删除**、恢复、复制、清空及导出 **CSV / JSON / TXT**
 - **跨平台语音朗读与音频导出**：
@@ -132,7 +133,13 @@ python -m unittest discover -s tests -v
   - `ANDROID_KEYSTORE_PASSWORD`
   - `ANDROID_KEY_PASSWORD`
   - `ANDROID_KEY_ALIAS`（如 `upload`）
-- **Web 静态网页版（GitHub Pages）**：已新增 [.github/workflows/deploy-web.yml](.github/workflows/deploy-web.yml)（基于 `flet publish` 构建 Pyodide / WebAssembly 静态站点）。首次使用请在 GitHub 仓库 **Settings → Pages → Source** 选择 **GitHub Actions**，之后推送或手动触发即可部署至 `https://<org>.github.io/<repo>/`。网页版自动禁用桌面/移动端 TTS 与本地 PDF/DOCX 依赖，保留全部核心翻译、逆向还原、逐词对照、规则开关、自定义词典、历史记录、深色模式与新手引导功能。
+- **Web 静态网页版（GitHub Pages）**：已新增 [.github/workflows/deploy-web.yml](.github/workflows/deploy-web.yml)（基于 `flet publish` 构建 Pyodide / WebAssembly 静态站点）。首次使用请在 GitHub 仓库 **Settings → Pages → Source** 选择 **GitHub Actions**，之后推送或手动触发即可部署至 `https://<org>.github.io/<repo>/`。
+  - **✅ 网页版可用功能**：核心文本翻译、古韵/音韵/无声调、逆向还原（`⇄`）、逐词对照（复制/导出逻辑）、翻译规则与标点排版开关、自定义词典增删改查、历史记录（当前会话内搜索/置顶/恢复/复制）、浅/深色主题与新手引导动画。
+  - **⚠️ 网页版请勿使用 / 暂不支持的功能**：
+    - **TTS 语音朗读与 WAV/MP3 导出**（浏览器 Pyodide 环境无 `pyttsx3` / Android 原生 TTS）
+    - **PDF / DOCX 文档导入导出**（依赖桌面端 `pdfplumber` / `reportlab` / `python-docx`）
+    - **多文件批量翻译到本机目录 & 本地文件对话框**（浏览器安全沙箱限制，无法直接读写本地目录路径）
+    - **关闭标签页后的历史/偏好永久保存**（Pyodide 内存文件系统刷新后会重置）
 - **自动发布 Release**：推送 `v*` 标签（如 `git tag v2.4.0 && git push origin v2.4.0`）时，CI 会自动将构建产物发布到对应的 GitHub Release（`release` 任务使用 `gh` CLI 与 `actions/download-artifact@v8`）。
 
 ## 📝 注意事项

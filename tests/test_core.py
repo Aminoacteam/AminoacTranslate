@@ -11,10 +11,12 @@ if PROJECT_ROOT not in sys.path:
 import core.history as history_mod
 from core.file_io import (
     DOCX_SUPPORT,
+    PDF_EXPORT_SUPPORT,
     PDF_SUPPORT,
     batch_translate_files,
     create_zip_from_files,
     export_docx,
+    export_pdf,
     process_file,
     process_file_to_text,
     read_pdf,
@@ -218,6 +220,17 @@ class TestFileIO(unittest.TestCase):
         self.assertIn("2026", translated)
         self.assertIn("World Hello", translated)
         self.assertIn("pdfplumber", translated)
+
+    @unittest.skipUnless(PDF_SUPPORT and PDF_EXPORT_SUPPORT, "pdfplumber or reportlab not installed")
+    def test_export_pdf_roundtrip_cjk_and_tones(self):
+        with tempfile.TemporaryDirectory() as td:
+            pdf_out = os.path.join(td, "exported.pdf")
+            export_pdf("阿米诺斯语测试。\n\nÈijìhs oǎhǐn！", pdf_out)
+            self.assertTrue(os.path.exists(pdf_out))
+            self.assertGreater(os.path.getsize(pdf_out), 1000)
+            extracted = read_pdf(pdf_out)
+            self.assertTrue(any("阿米诺斯" in line for line in extracted), extracted)
+            self.assertTrue(any("Èijìhs" in line for line in extracted), extracted)
 
     def test_batch_translate_files_mixed_and_partial_failure(self):
         with tempfile.TemporaryDirectory() as td:

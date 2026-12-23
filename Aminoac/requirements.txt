@@ -3,6 +3,7 @@ pypinyin==0.48.0            # 汉字转拼音核心库
 pyperclip==1.8.2            # 剪贴板操作
 jieba==0.42.1               # 中文分词
 pdfplumber==0.9.0           # PDF 解析
+reportlab>=4.0.0            # PDF 导出（可选桌面依赖）
 python-docx==1.1.0          # Word 文档处理
 charset-normalizer>=3.3.0   # 文本编码自动探测
 

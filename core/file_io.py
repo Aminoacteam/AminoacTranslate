@@ -13,10 +13,12 @@ from .translate import (
 )
 
 PDF_SUPPORT = importlib.util.find_spec("pdfplumber") is not None
+PDF_EXPORT_SUPPORT = importlib.util.find_spec("reportlab") is not None
 DOCX_SUPPORT = importlib.util.find_spec("docx") is not None
 
 __all__ = [
     "PDF_SUPPORT",
+    "PDF_EXPORT_SUPPORT",
     "DOCX_SUPPORT",
     "supported_extensions",
     "read_pdf",
@@ -25,6 +27,7 @@ __all__ = [
     "load_custom_dict",
     "translate_docx",
     "export_docx",
+    "export_pdf",
     "translate_docx_to_docx",
     "process_file",
     "process_file_to_text",
@@ -165,6 +168,89 @@ def export_docx(text: str, output_path: str):
     doc.save(output_path)
 
 
+def _find_cjk_font():
+    """查找系统可用的中文/拼音声调 TrueType 字体路径。"""
+    candidates = [
+        # Windows
+        r"C:\Windows\Fonts\msyh.ttc",
+        r"C:\Windows\Fonts\simsun.ttc",
+        r"C:\Windows\Fonts\simhei.ttf",
+        # macOS
+        "/System/Library/Fonts/PingFang.ttc",
+        "/System/Library/Fonts/STHeiti Light.ttc",
+        "/Library/Fonts/Arial Unicode.ttf",
+        # Linux
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]
+    return next((p for p in candidates if os.path.exists(p)), None)
+
+
+def export_pdf(text: str, output_path: str) -> str:
+    """将译文导出为支持中文与拼音声调的 PDF 文件（需可选依赖 reportlab）。"""
+    try:
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import ParagraphStyle
+        from reportlab.lib.units import mm
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    except ImportError as exc:
+        raise RuntimeError(
+            "当前环境未安装 reportlab，暂不支持导出 PDF（可改为导出 TXT/DOCX，或安装 reportlab）"
+        ) from exc
+
+    font_name = "Helvetica"
+    font_path = _find_cjk_font()
+    if font_path:
+        font_name = "AminoacCJK"
+        if font_name not in pdfmetrics.getRegisteredFontNames():
+            if font_path.lower().endswith(".ttc"):
+                pdfmetrics.registerFont(TTFont(font_name, font_path, subfontIndex=0))
+            else:
+                pdfmetrics.registerFont(TTFont(font_name, font_path))
+
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    doc = SimpleDocTemplate(
+        output_path,
+        pagesize=A4,
+        leftMargin=20 * mm,
+        rightMargin=20 * mm,
+        topMargin=20 * mm,
+        bottomMargin=20 * mm,
+    )
+    style = ParagraphStyle(
+        "AminoacBody",
+        fontName=font_name,
+        fontSize=11,
+        leading=17,
+        wordWrap="CJK",
+    )
+
+    story = []
+    paragraphs = (text or "").replace("\r\n", "\n").split("\n\n")
+    for para in paragraphs:
+        stripped = para.strip()
+        if not stripped:
+            story.append(Spacer(1, 6))
+            continue
+        safe_html = (
+            stripped.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\n", "<br/>")
+        )
+        story.append(Paragraph(safe_html, style))
+        story.append(Spacer(1, 8))
+
+    if not story:
+        story.append(Paragraph("", style))
+    doc.build(story)
+    return output_path
+
+
 def _replace_paragraph_preserving_style(para, new_text: str):
     """替换段落文本，尽量保留第一个有效 run 的字体/加粗/颜色/字号样式。"""
     if para.runs:
@@ -212,6 +298,89 @@ def translate_docx_to_docx(
 
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     doc.save(output_path)
+
+
+def _find_cjk_font():
+    """查找系统可用的中文/拼音声调 TrueType 字体路径。"""
+    candidates = [
+        # Windows
+        r"C:\Windows\Fonts\msyh.ttc",
+        r"C:\Windows\Fonts\simsun.ttc",
+        r"C:\Windows\Fonts\simhei.ttf",
+        # macOS
+        "/System/Library/Fonts/PingFang.ttc",
+        "/System/Library/Fonts/STHeiti Light.ttc",
+        "/Library/Fonts/Arial Unicode.ttf",
+        # Linux
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]
+    return next((p for p in candidates if os.path.exists(p)), None)
+
+
+def export_pdf(text: str, output_path: str) -> str:
+    """将译文导出为支持中文与拼音声调的 PDF 文件（需可选依赖 reportlab）。"""
+    try:
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import ParagraphStyle
+        from reportlab.lib.units import mm
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    except ImportError as exc:
+        raise RuntimeError(
+            "当前环境未安装 reportlab，暂不支持导出 PDF（可改为导出 TXT/DOCX，或安装 reportlab）"
+        ) from exc
+
+    font_name = "Helvetica"
+    font_path = _find_cjk_font()
+    if font_path:
+        font_name = "AminoacCJK"
+        if font_name not in pdfmetrics.getRegisteredFontNames():
+            if font_path.lower().endswith(".ttc"):
+                pdfmetrics.registerFont(TTFont(font_name, font_path, subfontIndex=0))
+            else:
+                pdfmetrics.registerFont(TTFont(font_name, font_path))
+
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    doc = SimpleDocTemplate(
+        output_path,
+        pagesize=A4,
+        leftMargin=20 * mm,
+        rightMargin=20 * mm,
+        topMargin=20 * mm,
+        bottomMargin=20 * mm,
+    )
+    style = ParagraphStyle(
+        "AminoacBody",
+        fontName=font_name,
+        fontSize=11,
+        leading=17,
+        wordWrap="CJK",
+    )
+
+    story = []
+    paragraphs = (text or "").replace("\r\n", "\n").split("\n\n")
+    for para in paragraphs:
+        stripped = para.strip()
+        if not stripped:
+            story.append(Spacer(1, 6))
+            continue
+        safe_html = (
+            stripped.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\n", "<br/>")
+        )
+        story.append(Paragraph(safe_html, style))
+        story.append(Spacer(1, 8))
+
+    if not story:
+        story.append(Paragraph("", style))
+    doc.build(story)
+    return output_path
 
 
 def _read_raw_text(file_path: str) -> str:
@@ -302,6 +471,12 @@ def batch_translate_files(
                 translate_docx_to_docx(
                     src_path, dst_path, tone_style, custom_dict=custom_dict, options=options
                 )
+            elif ext == "pdf" and PDF_EXPORT_SUPPORT:
+                dst_path = _unique_output_path(output_dir, stem, "pdf", used_paths)
+                text = process_file_to_text(
+                    src_path, tone_style, custom_dict=custom_dict, options=options
+                )
+                export_pdf(text, dst_path)
             elif is_subtitle_file(src_path):
                 dst_path = _unique_output_path(output_dir, stem, ext, used_paths)
                 text = process_file_to_text(
