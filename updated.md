@@ -26,6 +26,8 @@
 - 新增自定义词典弹窗实时搜索框与逐词对照表复制/导出（Markdown `.md` / `.txt`）
 - 新增 GitHub Issue / PR 模板与 `readme.md` 翻译规则示例表（均经实际引擎输出验证）
 - 新增初次启动动画引导弹窗（`ui/onboarding.py`，基于 `AnimatedSwitcher` 淡入淡出过渡 + 进度条与圆点动画），支持随时点击顶栏 `?` 重播
+- 修复成对括号/引号反转方向错误（如 `）内容（` → `（内容）`）及括号内外多余空格，并同步兼容 `reverse_aminoac_to_pinyin()`
+- 新增 Web 静态网页版部署工作流（`.github/workflows/deploy-web.yml`，基于 `flet publish` 部署至 GitHub Pages）与 `emscripten`/Web 运行环境适配
 
 ## 更新日志 （2026-12-23）
 - 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口

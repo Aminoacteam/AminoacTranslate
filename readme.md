@@ -4,7 +4,7 @@
 
 # AminoacTranslate（阿米诺斯语翻译器）
 
-一个用于将中文文本或文档转换为“阿米诺斯语”（分词 → 转拼音 → 字符倒序及词序/句序反转）的跨平台翻译工具，基于 **Flet**（支持 Windows / macOS / Android），提供逆向还原、逐词对照、文档/字幕/批量翻译（支持一键打包 ZIP）、自定义词典、历史记录（含置顶收藏）及跨平台语音朗读/音频导出。
+一个用于将中文文本或文档转换为“阿米诺斯语”（分词 → 转拼音 → 字符倒序及词序/句序反转）的跨平台翻译工具，基于 **Flet**（支持 Windows / macOS / Android / **Web 静态网页版**），提供逆向还原、逐词对照、文档/字幕/批量翻译（支持一键打包 ZIP）、自定义词典、历史记录（含置顶收藏）及跨平台语音朗读/音频导出。
 
 > 历史版本更新记录见 [updated.md](updated.md)。旧版 Tkinter 界面（`Aminoac/main.py` / `gui/main_window.py`）已停止维护与 CI 打包，仅作存档保留。
 
@@ -132,6 +132,7 @@ python -m unittest discover -s tests -v
   - `ANDROID_KEYSTORE_PASSWORD`
   - `ANDROID_KEY_PASSWORD`
   - `ANDROID_KEY_ALIAS`（如 `upload`）
+- **Web 静态网页版（GitHub Pages）**：已新增 [.github/workflows/deploy-web.yml](.github/workflows/deploy-web.yml)（基于 `flet publish` 构建 Pyodide / WebAssembly 静态站点）。首次使用请在 GitHub 仓库 **Settings → Pages → Source** 选择 **GitHub Actions**，之后推送或手动触发即可部署至 `https://<org>.github.io/<repo>/`。网页版自动禁用桌面/移动端 TTS 与本地 PDF/DOCX 依赖，保留全部核心翻译、逆向还原、逐词对照、规则开关、自定义词典、历史记录、深色模式与新手引导功能。
 - **自动发布 Release**：推送 `v*` 标签（如 `git tag v2.4.0 && git push origin v2.4.0`）时，CI 会自动将构建产物发布到对应的 GitHub Release（`release` 任务使用 `gh` CLI 与 `actions/download-artifact@v8`）。
 
 ## 📝 注意事项

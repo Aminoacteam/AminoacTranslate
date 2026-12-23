@@ -164,7 +164,7 @@ DEFAULT_TRANSLATION_OPTIONS = {
     "normalize_ascii_punct": False,
 }
 
-_PUNCT_ONLY_RE = re.compile(r"^[\s，,。\.！!？?；;：:、（）()\[\]【】“”\"'‘’—…·\-]+$")
+_PUNCT_ONLY_RE = re.compile(r"^[\s，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·\-]+$")
 _ASCII_ONLY_RE = re.compile(r"^[A-Za-z0-9_@#%&+\-*/=<>'\"`~^|]+$")
 _SENTENCE_SPLIT_RE = re.compile(r"[^。！？!?\n]+(?:[。！？!?]+|$)")
 _SENTENCE_TAIL_RE = re.compile(r"^(.*?)([。！？!?]*)$")
@@ -188,6 +188,58 @@ _CN_TO_ASCII_PUNCT = str.maketrans(
     }
 )
 _SPACE_AFTER_CN_PUNCT_RE = re.compile(r"([，；：、。！？（）【】])\s+")
+
+
+_BRACKET_SWAP_MAP = str.maketrans(
+    {
+        "（": "）",
+        "）": "（",
+        "(": ")",
+        ")": "(",
+        "[": "]",
+        "]": "[",
+        "【": "】",
+        "】": "【",
+        "{": "}",
+        "}": "{",
+        "《": "》",
+        "》": "《",
+        "〈": "〉",
+        "〉": "〈",
+        "「": "」",
+        "」": "「",
+        "『": "』",
+        "』": "『",
+        "“": "”",
+        "”": "“",
+        "‘": "’",
+        "’": "‘",
+    }
+)
+_OPEN_BRACKETS = set("（([【{《〈「『“‘")
+_CLOSE_BRACKETS = set("）)]】}》〉」』”’")
+
+
+def _swap_paired_brackets(token: str) -> str:
+    """反转词序时同步翻转成对的括号与引号方向，避免出现 ）内容（。"""
+    return token.translate(_BRACKET_SWAP_MAP)
+
+
+def _join_tokens_smart(tokens) -> str:
+    """智能拼接分词与标点：不在左括号后、右括号前或常规标点前插入多余空格。"""
+    parts = []
+    prev_tok = ""
+    for tok in tokens:
+        if not parts:
+            parts.append(tok)
+        elif _PUNCT_ONLY_RE.match(tok) and not (tok and tok[0] in _OPEN_BRACKETS):
+            parts.append(tok)
+        elif prev_tok and prev_tok[-1] in _OPEN_BRACKETS:
+            parts.append(tok)
+        else:
+            parts.append(" " + tok)
+        prev_tok = tok
+    return "".join(parts).strip()
 
 
 def _apply_punct_options(text: str, opts: dict) -> str:
@@ -267,8 +319,8 @@ def reverse_pinyin_translation(
         for word in words
     ]
     if opts["reverse_word_order"]:
-        translated_parts.reverse()
-    out = " ".join(translated_parts).strip()
+        translated_parts = [_swap_paired_brackets(tok) for tok in translated_parts[::-1]]
+    out = _join_tokens_smart(translated_parts)
     if opts["auto_capitalize"] and out:
         return out[0].upper() + out[1:]
     return out
@@ -298,20 +350,15 @@ def translate_with_punctuation(
         words = [w for w in jieba.cut(content) if w != ""]
         ordered_words = words[::-1] if opts["reverse_word_order"] else words
         tokens = [
-            _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
+            _swap_paired_brackets(
+                _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
+            )
+            if opts["reverse_word_order"]
+            else _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
             for word in ordered_words
             if not word.isspace()
         ]
-        # 避免标点前出现多余空格
-        parts = []
-        for tok in tokens:
-            if not parts:
-                parts.append(tok)
-            elif _PUNCT_ONLY_RE.match(tok):
-                parts.append(tok)
-            else:
-                parts.append(" " + tok)
-        sentence_text = "".join(parts).strip()
+        sentence_text = _join_tokens_smart(tokens)
         processed_sentences.append(sentence_text + delimiter)
 
     if opts["reverse_sentence_order"]:
@@ -353,7 +400,7 @@ def detect_and_translate(
 
 
 _REVERSE_TOKEN_RE = re.compile(
-    r"[，,。\.！!？?；;：:、（）()\[\]【】“”\"'‘’—…·]+|[^\s，,。\.！!？?；;：:、（）()\[\]【】“”\"'‘’—…·]+"
+    r"[，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·]+|[^\s，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·]+"
 )
 
 
@@ -424,23 +471,19 @@ def reverse_aminoac_to_pinyin(
             )
             tokens = _REVERSE_TOKEN_RE.findall(content)
             ordered = tokens[::-1] if opts["reverse_word_order"] else tokens
-            out_parts = []
+            restored_tokens = []
             for tok in ordered:
                 low = tok.lower()
                 if _PUNCT_ONLY_RE.match(tok):
-                    restored = tok
+                    restored = _swap_paired_brackets(tok) if opts["reverse_word_order"] else tok
                 elif low in inverse_dict:
                     restored = inverse_dict[low]
                 elif opts["keep_ascii"] and _ASCII_ONLY_RE.match(tok):
                     restored = tok
                 else:
                     restored = low[::-1]
-
-                if not out_parts or _PUNCT_ONLY_RE.match(restored):
-                    out_parts.append(restored)
-                else:
-                    out_parts.append(" " + restored)
-            restored_sentences.append("".join(out_parts).strip() + delimiter)
+                restored_tokens.append(restored)
+            restored_sentences.append(_join_tokens_smart(restored_tokens) + delimiter)
 
         if opts["reverse_sentence_order"]:
             restored_sentences.reverse()

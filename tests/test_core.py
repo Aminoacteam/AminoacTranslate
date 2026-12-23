@@ -124,6 +124,39 @@ class TestTranslate(unittest.TestCase):
         )
         self.assertEqual(out_ascii_punct, "Eijihs,oahin!")
 
+    def test_paired_brackets_and_quotes_preserved(self):
+        self.assertEqual(
+            detect_and_translate("测试（你好）", TONE_STYLES[2], custom_dict={}),
+            "（oahin） ihsec",
+        )
+        self.assertEqual(
+            detect_and_translate(
+                "测试（Python）！",
+                TONE_STYLES[2],
+                custom_dict={},
+                options={"keep_ascii": True},
+            ),
+            "（Python） ihsec！",
+        )
+        self.assertEqual(
+            detect_and_translate("《你好》【世界】", TONE_STYLES[2], custom_dict={}),
+            "【eijihs】 《oahin》",
+        )
+        self.assertEqual(
+            detect_and_translate(
+                "（你好）",
+                TONE_STYLES[2],
+                custom_dict={},
+                options={"reverse_word_order": False},
+            ),
+            "（oahin）",
+        )
+        # 逆向还原括号方向同样正确
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("（oahin） ihsec。", TONE_STYLES[2], custom_dict={}),
+            "ceshi （nihao）。",
+        )
+
 
 class TestFileIO(unittest.TestCase):
     def test_process_utf8_and_gb18030_txt(self):

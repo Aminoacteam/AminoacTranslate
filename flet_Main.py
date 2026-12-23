@@ -53,6 +53,7 @@ TEMP_AUDIO = os.path.join(HISTORY_DIR, "temp_audio.wav")
 
 def main(page: ft.Page):
     # --- 平台与用户偏好初始化 ---
+    is_web = bool(getattr(page, "web", False)) or sys.platform == "emscripten"
     is_mobile = getattr(page, "platform", None) in (
         ft.PagePlatform.ANDROID,
         ft.PagePlatform.IOS,
@@ -60,10 +61,10 @@ def main(page: ft.Page):
     )
     is_macos = getattr(page, "platform", None) == ft.PagePlatform.MACOS
     shortcut_label = "⌘+Enter" if is_macos else "Ctrl+Enter"
-    allowed_exts = supported_extensions()
+    allowed_exts = ["txt", "srt", "vtt"] if is_web else supported_extensions()
     ext_label = " / ".join(ext.upper() for ext in allowed_exts)
 
-    audio_backend = get_audio_backend()
+    audio_backend = "none" if is_web else get_audio_backend()
     if is_mobile and audio_backend == "desktop":
         audio_backend = "none"
     tts_enabled = audio_backend != "none"
@@ -94,7 +95,7 @@ def main(page: ft.Page):
     icon_png = os.path.join(PROJECT_ROOT, "assets", "icon.png")
     icon_ico = os.path.join(PROJECT_ROOT, "assets", "icon.ico")
     page.title = f"AminoacTranslate V{APP_VERSION}"
-    if not is_mobile:
+    if not is_mobile and not is_web:
         page.window.width = 1120
         page.window.height = 820
         page.window.min_width = 920
