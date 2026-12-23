@@ -5,7 +5,6 @@
 __author__ = "温茶"
 __copyright__ = "Copyright (C) 2025, ranrylios"
 __license__ = None
-__version__ = "Alpha 2.2"
 __email__ = "@gmail.com"
 
 """
@@ -80,6 +79,9 @@ from core.translate import (
 )
 from core.history import HistoryRecord, save_history, load_history
 from core.file_io import process_file
+from core.version import APP_VERSION
+
+__version__ = APP_VERSION
 
 # 配色方案
 COLOR_SCHEME = {

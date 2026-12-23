@@ -28,7 +28,7 @@ jobs:
 
       - name: Compile check
         run: |
-          python -m py_compile flet_Main.py Aminoac/main.py Aminoac/check.py gui/main_window.py core/translate.py core/subtitle.py core/file_io.py core/history.py core/audio.py tests/test_core.py
+          python -m py_compile flet_Main.py Aminoac/main.py Aminoac/check.py gui/main_window.py core/version.py core/translate.py core/subtitle.py core/file_io.py core/history.py core/audio.py tests/test_core.py
 
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
@@ -56,6 +56,7 @@ jobs:
         run: |
           flet pack flet_Main.py -y -n AminoacTranslate-Flet `
             -i assets/icon.ico `
+            --add-data "pyproject.toml;." `
             --add-data "Aminoac/custom_dict.json;Aminoac" `
             --add-data "assets/icon.png;assets" `
             --add-data "assets/icon.ico;assets" `
@@ -70,6 +71,7 @@ jobs:
             --name AminoacTranslate-Tkinter `
             --icon assets/icon.ico `
             --paths . `
+            --add-data "pyproject.toml;." `
             --add-data "Aminoac/custom_dict.json;Aminoac" `
             --collect-data jieba `
             --collect-data pypinyin `
@@ -112,20 +114,39 @@ jobs:
           python -m pip install --upgrade pip
           pip install "flet[all]>=0.85.3"
 
+      - name: Prepare Android signing keystore (if configured)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/upload-keystore.jks"
+            echo "KEYSTORE_PATH=${RUNNER_TEMP}/upload-keystore.jks" >> "$GITHUB_ENV"
+            echo "Android release signing enabled."
+          else
+            echo "ANDROID_KEYSTORE_BASE64 not set; building APK with default debug keystore."
+          fi
+
       - name: Build APK
+        env:
+          FLET_ANDROID_SIGNING_KEY_STORE: ${{ env.KEYSTORE_PATH }}
+          FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLET_ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FLET_ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
             VERSION="$(python - <<'PY'
-          import re
-          text = open("pyproject.toml", encoding="utf-8").read()
-          m = re.search(r'(?m)^version\s*=\s*"([^"]+)"', text)
-          print(m.group(1) if m else "2.3.0")
+          from core.version import APP_VERSION
+          print(APP_VERSION)
           PY
           )"
           fi
           flet build apk --yes --arch arm64-v8a --build-version "$VERSION" --build-number "${GITHUB_RUN_NUMBER}"
+
+      - name: Cleanup temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/upload-keystore.jks"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v7
@@ -157,6 +178,7 @@ jobs:
         run: |
           flet pack flet_Main.py -y -n AminoacTranslate-macOS \
             -i assets/icon.icns \
+            --add-data "pyproject.toml:." \
             --add-data "Aminoac/custom_dict.json:Aminoac" \
             --add-data "assets/icon.png:assets" \
             --hidden-import pyttsx3.drivers \

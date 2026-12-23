@@ -148,6 +148,23 @@ class TestPlatformCompatibility(unittest.TestCase):
         for rel in ("assets/icon.png", "assets/icon.ico", "assets/icon.icns"):
             self.assertTrue(os.path.exists(os.path.join(PROJECT_ROOT, rel)), rel)
 
+    def test_version_single_source_matches_pyproject(self):
+        import re
+        from core.version import APP_VERSION, read_app_version
+
+        with open(os.path.join(PROJECT_ROOT, "pyproject.toml"), "r", encoding="utf-8") as f:
+            match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', f.read())
+        self.assertIsNotNone(match)
+        self.assertEqual(APP_VERSION, match.group(1))
+        self.assertEqual(read_app_version(os.path.join(PROJECT_ROOT, "nonexistent.toml")), APP_VERSION)
+
+    def test_audio_helpers_safe_signature(self):
+        from core.audio import list_tts_voices, synthesize_audio
+
+        self.assertIsInstance(list_tts_voices(), list)
+        with self.assertRaises(ValueError):
+            synthesize_audio("   ", os.path.join(tempfile.gettempdir(), "unused.wav"))
+
 
 class TestSubtitle(unittest.TestCase):
     def test_translate_srt_preserves_structure(self):

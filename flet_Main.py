@@ -11,7 +11,12 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from core.audio import TTS_AVAILABLE, speak_text_in_thread
+from core.audio import (
+    TTS_AVAILABLE,
+    list_tts_voices,
+    speak_text_in_thread,
+    synthesize_audio,
+)
 from core.file_io import process_file_to_text, supported_extensions
 from core.history import HISTORY_DIR, HistoryRecord, load_history, save_history
 from core.subtitle import is_subtitle_file
@@ -21,6 +26,7 @@ from core.translate import (
     detect_and_translate,
     save_custom_dict,
 )
+from core.version import APP_VERSION
 
 MAX_HISTORY = 20
 TEMP_AUDIO = os.path.join(HISTORY_DIR, "temp_audio.wav")
@@ -77,7 +83,7 @@ def main(page: ft.Page):
 
     icon_png = os.path.join(PROJECT_ROOT, "assets", "icon.png")
     icon_ico = os.path.join(PROJECT_ROOT, "assets", "icon.ico")
-    page.title = "AminoacTranslate V2.3.4"
+    page.title = f"AminoacTranslate V{APP_VERSION}"
     if not is_mobile:
         page.window.width = 1120
         page.window.height = 820
@@ -97,6 +103,7 @@ def main(page: ft.Page):
     history_records = load_history()
     audio_lock = threading.Lock()
     is_speaking = False
+    tts_settings = {"voice_id": None, "rate": 160, "reverse": True, "voices_loaded": False}
     export_state = {"name": "translated.txt", "ext": "txt"}
 
     # Flet 0.85+：FilePicker 作为 Service 注册到 page.services
@@ -110,7 +117,7 @@ def main(page: ft.Page):
         else ft.Icon(ft.Icons.TRANSLATE, color=palette["primary"], size=28)
     )
     app_title = ft.Text("Aminoac 翻译", size=22, weight=ft.FontWeight.W_500, color=palette["text"])
-    version_text = ft.Text("Flet V2.3.4", size=11, color=palette["muted"])
+    version_text = ft.Text(f"Flet V{APP_VERSION}", size=11, color=palette["muted"])
     version_badge = ft.Container(
         content=version_text,
         bgcolor=palette["divider"],
@@ -499,13 +506,21 @@ def main(page: ft.Page):
             notify("正在朗读中，请稍候")
             return
 
+        mode_label = "倒放朗读" if tts_settings["reverse"] else "原音朗读"
         is_speaking = True
         speak_button.disabled = True
-        set_busy(True, "正在生成并倒放朗读...")
+        set_busy(True, f"正在生成并{mode_label}...")
 
         def _run_tts():
             with audio_lock:
-                speak_text_in_thread(text, TEMP_AUDIO, HISTORY_DIR)
+                speak_text_in_thread(
+                    text,
+                    TEMP_AUDIO,
+                    HISTORY_DIR,
+                    voice_id=tts_settings["voice_id"],
+                    rate=tts_settings["rate"],
+                    reverse=tts_settings["reverse"],
+                )
 
         try:
             await asyncio.to_thread(_run_tts)
@@ -517,6 +532,148 @@ def main(page: ft.Page):
             is_speaking = False
             speak_button.disabled = False
             set_busy(False)
+
+    # --- 朗读设置弹窗（语音 / 语速 / 原音或倒放 / 导出 WAV） ---
+    def _update_tts_tooltips():
+        if not tts_enabled:
+            speak_button.tooltip = "当前平台暂不支持朗读"
+        elif tts_settings["reverse"]:
+            speak_button.tooltip = f"倒放朗读（语速 {tts_settings['rate']}）"
+        else:
+            speak_button.tooltip = f"原音朗读（语速 {tts_settings['rate']}）"
+
+    tts_voice_dropdown = ft.Dropdown(
+        label="系统语音",
+        hint_text="自动选择中文语音",
+        options=[],
+        dense=True,
+        on_select=lambda e: tts_settings.__setitem__("voice_id", tts_voice_dropdown.value or None),
+    )
+    tts_rate_label = ft.Text(f"语速：{tts_settings['rate']}", size=13, color=palette["text"])
+
+    def on_rate_change(e):
+        rate_val = int(round(tts_rate_slider.value))
+        tts_settings["rate"] = rate_val
+        tts_rate_label.value = f"语速：{rate_val}"
+        _update_tts_tooltips()
+        page.update()
+
+    tts_rate_slider = ft.Slider(
+        min=100,
+        max=260,
+        divisions=16,
+        value=tts_settings["rate"],
+        label="{value}",
+        on_change=on_rate_change,
+    )
+
+    def on_reverse_change(e):
+        tts_settings["reverse"] = bool(tts_reverse_switch.value)
+        _update_tts_tooltips()
+        page.update()
+
+    tts_reverse_switch = ft.Switch(
+        label="倒放音频（阿弥诺斯语效果）",
+        value=tts_settings["reverse"],
+        on_change=on_reverse_change,
+    )
+
+    async def export_wav_click(e):
+        if not tts_enabled:
+            notify("当前平台/环境暂不支持导出音频")
+            return
+        text = (input_field.value or "").strip() or (output_field.value or "").strip()
+        if not text:
+            notify("没有可导出语音的内容")
+            return
+        default_name = "aminoac_reversed.wav" if tts_settings["reverse"] else "aminoac_original.wav"
+        save_path = await file_picker.save_file(
+            dialog_title="导出 WAV 音频",
+            file_name=default_name,
+            file_type=ft.FilePickerFileType.CUSTOM,
+            allowed_extensions=["wav"],
+        )
+        if not save_path:
+            return
+        set_busy(True, "正在合成并导出 WAV...")
+
+        def _export():
+            with audio_lock:
+                synthesize_audio(
+                    text,
+                    save_path,
+                    voice_id=tts_settings["voice_id"],
+                    rate=tts_settings["rate"],
+                    reverse=tts_settings["reverse"],
+                )
+
+        try:
+            await asyncio.to_thread(_export)
+            notify(f"音频已导出：{os.path.basename(save_path)}")
+        except Exception as exc:
+            notify(f"导出音频失败：{exc}", is_error=True)
+        finally:
+            set_busy(False)
+
+    tts_dialog = ft.AlertDialog(
+        modal=False,
+        title=ft.Row(
+            [
+                ft.Icon(ft.Icons.RECORD_VOICE_OVER, color=palette["primary"], size=20),
+                ft.Text("朗读设置", size=18, weight=ft.FontWeight.W_600),
+            ],
+            spacing=8,
+        ),
+        content=ft.Container(
+            width=420,
+            content=ft.Column(
+                [
+                    tts_voice_dropdown,
+                    tts_rate_label,
+                    tts_rate_slider,
+                    tts_reverse_switch,
+                    ft.Divider(height=1, color=palette["divider"]),
+                    ft.OutlinedButton(
+                        content="导出当前内容为 WAV",
+                        icon=ft.Icons.AUDIO_FILE,
+                        on_click=export_wav_click,
+                    ),
+                ],
+                spacing=10,
+                tight=True,
+            ),
+        ),
+        actions=[ft.TextButton(content="关闭", on_click=lambda e: page.pop_dialog())],
+        actions_alignment=ft.MainAxisAlignment.END,
+    )
+
+    async def open_tts_dialog(e):
+        if not tts_enabled:
+            notify("当前平台/环境暂不支持朗读设置")
+            return
+        page.show_dialog(tts_dialog)
+        if not tts_settings["voices_loaded"]:
+            voices = await asyncio.to_thread(list_tts_voices)
+            tts_voice_dropdown.options = [
+                ft.dropdown.Option(
+                    key=v["id"],
+                    text=f"[中文] {v['name']}" if v["is_chinese"] else v["name"],
+                )
+                for v in voices
+            ]
+            if voices and not tts_settings["voice_id"]:
+                tts_voice_dropdown.value = voices[0]["id"]
+                tts_settings["voice_id"] = voices[0]["id"]
+            tts_settings["voices_loaded"] = True
+            page.update()
+
+    tts_settings_button = ft.IconButton(
+        icon=ft.Icons.TUNE,
+        icon_color=palette["muted"] if tts_enabled else palette["disabled"],
+        tooltip="朗读设置（语音 / 语速 / 倒放 / 导出 WAV）" if tts_enabled else "当前平台暂不支持朗读",
+        disabled=not tts_enabled,
+        on_click=open_tts_dialog,
+    )
 
     upload_button = ft.IconButton(
         icon=ft.Icons.UPLOAD_FILE,
@@ -778,13 +935,14 @@ def main(page: ft.Page):
                     [
                         copy_button,
                         speak_button,
+                        tts_settings_button,
                         save_button,
                         ft.Container(expand=True),
                         progress_ring,
                         status_text,
                     ],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    spacing=6,
+                    spacing=4,
                 ),
             ],
             spacing=8,
@@ -834,6 +992,8 @@ def main(page: ft.Page):
         for btn in (upload_button, clear_button, copy_button, save_button, theme_button):
             btn.icon_color = palette["muted"]
         speak_button.icon_color = palette["muted"] if tts_enabled else palette["disabled"]
+        tts_settings_button.icon_color = palette["muted"] if tts_enabled else palette["disabled"]
+        tts_rate_label.color = palette["text"]
         theme_button.icon = ft.Icons.LIGHT_MODE if is_dark else ft.Icons.DARK_MODE
         theme_button.tooltip = "切换浅色模式" if is_dark else "切换深色模式"
         refresh_history()

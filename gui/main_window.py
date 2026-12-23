@@ -3,13 +3,14 @@ import tkinter as tk
 from tkinter import ttk, messagebox, scrolledtext
 
 from core.audio import speak_text_in_thread
+from core.version import APP_VERSION
 
 
 class TranslationApp:
     def __init__(self, root, services: dict):
         self.services = services
         self.root = root
-        self.root.title("阿弥诺斯语翻译器 V2.2")
+        self.root.title(f"阿弥诺斯语翻译器 V{APP_VERSION}")
         self.root.geometry("900x650")
         self.style_var = tk.StringVar(value=self.services['TONE_STYLES'][0].name)
         self.setup_ui()

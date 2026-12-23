@@ -6,6 +6,9 @@
 - 在 GitHub Actions 新增 `build-macos` 任务并接入 `release` 自动发布
 - 修复 `jieba` Android 构建源包配置（`tool.flet.source_packages`）与 Release job 显式 `--repo` 参数
 - 同步版本号至 `2.3.4`
+- 统一版本号唯一来源：新增 `core/version.py` 从 `pyproject.toml` 读取并供 Flet / Tkinter / CI 复用
+- 升级朗读功能：`core/audio.py` 新增 `list_tts_voices()` 与 `synthesize_audio()`；Flet 界面新增朗读设置弹窗（系统语音选择、语速滑块、原音/倒放切换及导出 WAV 音频）
+- CI 新增 Android Release Keystore 正式签名支持（通过 GitHub Secrets 注入，未配置时自动回退 debug 签名）
 
 ## 更新日志 （2026-12-23）
 - 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口
