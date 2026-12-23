@@ -21,12 +21,27 @@ HISTORY_FILE = os.path.join(HISTORY_DIR, "translation_history.json")
 
 
 class HistoryRecord:
-    def __init__(self, input: str, output: str, style, timestamp: str = None):
+    def __init__(
+        self,
+        input: str,
+        output: str,
+        style,
+        timestamp: str = None,
+        pinned: bool = False,
+    ):
         self.timestamp = timestamp or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         self.input = input or ""
         self.output = output or ""
         # accept a ToneStyle or a plain string
         self.style = style.name if hasattr(style, "name") else str(style)
+        self.pinned = bool(pinned)
+
+
+def prune_history(history_records, max_history: int):
+    """保留所有置顶记录，仅对未置顶记录按上限裁剪；返回值中置顶记录排在最前。"""
+    pinned = [r for r in history_records if r.pinned]
+    unpinned = [r for r in history_records if not r.pinned]
+    return pinned + unpinned[: max(0, int(max_history))]
 
 
 def save_history(history_records):
@@ -38,6 +53,7 @@ def save_history(history_records):
             "input": r.input,
             "output": r.output,
             "style": r.style,
+            "pinned": bool(r.pinned),
         }
         for r in history_records
     ]
@@ -46,7 +62,7 @@ def save_history(history_records):
 
 
 def load_history():
-    """从文件加载历史记录，保留原始时间戳并容忍损坏数据。"""
+    """从文件加载历史记录，保留原始时间戳与置顶状态并容忍损坏数据。"""
     if not os.path.exists(HISTORY_FILE):
         return []
     try:
@@ -54,16 +70,19 @@ def load_history():
             data = json.load(f)
         if not isinstance(data, list):
             return []
-        return [
+        records = [
             HistoryRecord(
                 item.get("input", ""),
                 item.get("output", ""),
                 item.get("style", ""),
                 timestamp=item.get("timestamp"),
+                pinned=item.get("pinned", False),
             )
             for item in data
             if isinstance(item, dict)
         ]
+        # 确保置顶记录排在前面
+        return [r for r in records if r.pinned] + [r for r in records if not r.pinned]
     except Exception:
         return []
 

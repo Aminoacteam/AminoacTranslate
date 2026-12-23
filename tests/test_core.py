@@ -13,6 +13,7 @@ from core.file_io import (
     DOCX_SUPPORT,
     PDF_SUPPORT,
     batch_translate_files,
+    create_zip_from_files,
     export_docx,
     process_file,
     process_file_to_text,
@@ -21,7 +22,13 @@ from core.file_io import (
     supported_extensions,
     translate_docx_to_docx,
 )
-from core.history import HistoryRecord, export_history, load_history, save_history
+from core.history import (
+    HistoryRecord,
+    export_history,
+    load_history,
+    prune_history,
+    save_history,
+)
 from core.settings import load_settings, save_settings
 from core.subtitle import is_subtitle_file, translate_srt, translate_vtt
 from core.translate import (
@@ -98,6 +105,22 @@ class TestTranslate(unittest.TestCase):
             },
         )
         self.assertEqual(out_forward, "oahin。 eijihs！")
+
+        out_trimmed = detect_and_translate(
+            "你好，世界。",
+            TONE_STYLES[2],
+            custom_dict={},
+            options={"trim_punct_space": True},
+        )
+        self.assertEqual(out_trimmed, "Eijihs，oahin。")
+
+        out_ascii_punct = detect_and_translate(
+            "你好，世界！",
+            TONE_STYLES[2],
+            custom_dict={},
+            options={"trim_punct_space": True, "normalize_ascii_punct": True},
+        )
+        self.assertEqual(out_ascii_punct, "Eijihs,oahin!")
 
 
 class TestFileIO(unittest.TestCase):
@@ -207,6 +230,27 @@ class TestFileIO(unittest.TestCase):
             with open(os.path.join(out_dir, "b_aminoac.srt"), "r", encoding="utf-8") as f:
                 self.assertIn("00:00:01,000 --> 00:00:02,000\nEijihs oahin", f.read())
 
+    def test_create_zip_from_files(self):
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as td:
+            f1 = os.path.join(td, "one.txt")
+            d2 = os.path.join(td, "sub")
+            os.makedirs(d2)
+            f2 = os.path.join(d2, "one.txt")
+            zip_path = os.path.join(td, "archive.zip")
+            with open(f1, "w", encoding="utf-8") as f:
+                f.write("first")
+            with open(f2, "w", encoding="utf-8") as f:
+                f.write("second")
+
+            create_zip_from_files([f1, f2], zip_path)
+            with zipfile.ZipFile(zip_path, "r") as zf:
+                names = sorted(zf.namelist())
+                self.assertEqual(names, ["one.txt", "one_2.txt"])
+                self.assertEqual(zf.read("one.txt").decode("utf-8"), "first")
+                self.assertEqual(zf.read("one_2.txt").decode("utf-8"), "second")
+
 
 class TestHistory(unittest.TestCase):
     def test_save_and_load_preserves_timestamp_and_full_text(self):
@@ -278,6 +322,26 @@ class TestHistory(unittest.TestCase):
             with open(tp, "r", encoding="utf-8") as f:
                 txt_text = f.read()
             self.assertIn("2026-12-23 12:00:00", txt_text)
+
+    def test_history_pin_and_prune(self):
+        orig_dir, orig_file = history_mod.HISTORY_DIR, history_mod.HISTORY_FILE
+        with tempfile.TemporaryDirectory() as td:
+            history_mod.HISTORY_DIR = td
+            history_mod.HISTORY_FILE = os.path.join(td, "pinned.json")
+            try:
+                r1 = HistoryRecord("旧1", "o1", "无声调", pinned=False)
+                r2 = HistoryRecord("重要", "imp", "古韵", pinned=True)
+                r3 = HistoryRecord("新2", "n2", "无声调", pinned=False)
+                pruned = prune_history([r1, r2, r3], max_history=1)
+                self.assertEqual([r.input for r in pruned], ["重要", "旧1"])
+                save_history(pruned)
+                loaded = load_history()
+                self.assertTrue(loaded[0].pinned)
+                self.assertEqual(loaded[0].input, "重要")
+                self.assertFalse(loaded[1].pinned)
+            finally:
+                history_mod.HISTORY_DIR = orig_dir
+                history_mod.HISTORY_FILE = orig_file
 
 
 class TestPlatformCompatibility(unittest.TestCase):

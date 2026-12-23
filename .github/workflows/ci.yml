@@ -65,27 +65,11 @@ jobs:
             --pyinstaller-build-args=--collect-data=jieba `
             --pyinstaller-build-args=--collect-data=pypinyin
 
-      - name: Build Tkinter EXE (PyInstaller)
-        run: |
-          pyinstaller --noconfirm --onefile --windowed `
-            --name AminoacTranslate-Tkinter `
-            --icon assets/icon.ico `
-            --paths . `
-            --add-data "pyproject.toml;." `
-            --add-data "Aminoac/custom_dict.json;Aminoac" `
-            --collect-data jieba `
-            --collect-data pypinyin `
-            --hidden-import pyttsx3.drivers `
-            --hidden-import pyttsx3.drivers.sapi5 `
-            Aminoac/main.py
-
-      - name: Upload Windows EXE artifacts
+      - name: Upload Windows EXE artifact
         uses: actions/upload-artifact@v7
         with:
-          name: AminoacTranslate-Windows-EXEs
-          path: |
-            dist/AminoacTranslate-Flet.exe
-            dist/AminoacTranslate-Tkinter.exe
+          name: AminoacTranslate-Windows-EXE
+          path: dist/AminoacTranslate-Flet.exe
 
   build-android:
     name: Build Android APK (Flet)

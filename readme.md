@@ -4,9 +4,9 @@
 
 # AminoacTranslate（阿弥诺斯语翻译器）
 
-一个用于将中文文本或文档转换为“阿弥诺斯语”（分词 → 转拼音 → 字符倒序及词序/句序反转）的跨平台翻译工具，同时提供 **Flet**（推荐，支持 Windows / macOS / Android）和 **Tkinter**（Windows 经典桌面版）两套界面，支持逆向还原、逐词对照、文档/字幕/批量翻译、自定义词典、历史记录及语音朗读/音频导出。
+一个用于将中文文本或文档转换为“阿弥诺斯语”（分词 → 转拼音 → 字符倒序及词序/句序反转）的跨平台翻译工具，基于 **Flet**（支持 Windows / macOS / Android），提供逆向还原、逐词对照、文档/字幕/批量翻译（支持一键打包 ZIP）、自定义词典、历史记录（含置顶收藏）及跨平台语音朗读/音频导出。
 
-> 历史版本更新记录见 [updated.md](updated.md)。
+> 历史版本更新记录见 [updated.md](updated.md)。旧版 Tkinter 界面（`Aminoac/main.py` / `gui/main_window.py`）已停止维护与 CI 打包，仅作存档保留。
 
 ## ✨ 主要功能
 
@@ -16,13 +16,13 @@
   - **无声调**（`Style.NORMAL`）：移除声调符号，如 `ni`
 - **逆向还原模式（`⇄`）**：一键在「中文 → 阿弥诺斯语」与「阿弥诺斯语 → 拼音/词典还原」间切换，并自动将风格下拉菜单换到左侧输入栏；命中自定义词典时反查还原原文
 - **逐词对照视图**：弹窗展示每个分词的 `分词 | 拼音 | 结果 | 来源`（`词典`/`标点`/`保留`/`拼音`），并支持一键带入自定义词典弹窗
-- **翻译规则与偏好持久化**：弹窗开关反转词序、反转句序、保留英文/数字原样、句首自动大写及历史保留上限（`20` / `50` / `100` / `200`）；自动记忆拼音风格、浅/深色主题、翻译方向与朗读设置（`settings.json`）
+- **翻译规则与偏好持久化**：弹窗开关反转词序、反转句序、保留英文/数字原样、句首自动大写、**去掉中文标点后的多余空格**、**中文标点转英文标点**及历史保留上限（`20` / `50` / `100` / `200`）；自动记忆拼音风格、浅/深色主题、翻译方向与朗读设置（`settings.json`）
 - **自定义词典管理**：支持增删改查、实时生效并持久化，支持 **JSON / CSV** 合并导入、覆盖导入与导出
 - **文档、字幕与批量翻译**：
   - 支持 `.pdf`（已通过真实多页中文 PDF 样本实测）、`.docx`、`.txt`（自动探测 UTF-8 / GB18030 / UTF-16 / UTF-32）及 **`.srt` / `.vtt` 字幕**（保留序号、时间轴、`WEBVTT` 头与注释）
   - `.docx` 翻译后可直接导出为**保留首 run 样式与表格的 `.docx`**（合并单元格自动去重）
-  - 支持**多文件批量翻译**：输出到指定目录、实时进度、防重名覆盖、结果汇总弹窗
-- **历史记录**：自动保存并保留原始时间戳与完整文本；支持**实时搜索**、**单条删除**、恢复、复制、清空及导出 **CSV / JSON / TXT**
+  - 支持**多文件批量翻译**：输出到指定目录、实时进度、防重名覆盖、结果汇总弹窗及**一键打包为 ZIP**
+- **历史记录**：自动保存并保留原始时间戳与完整文本；支持**置顶收藏**（不受上限裁剪与清空影响）、**实时搜索**、**单条删除**、恢复、复制、清空及导出 **CSV / JSON / TXT**
 - **跨平台语音朗读与音频导出**：
   - **桌面端（Windows / macOS）**：`pyttsx3` + `pydub`（识别 Windows/macOS 常见中文语音、兼容 macOS AIFF 与 `afplay`），支持系统语音选择、语速调节（`100–260`）、原音/倒放切换及导出 WAV
   - **移动端（Android）**：新增 [core/mobile_audio.py](core/mobile_audio.py)——支持纯标准库 `reverse_wav_file()` 逐帧倒放 PCM WAV、通过 `pyjnius` 调用系统离线 `android.speech.tts.TextToSpeech`（支持语速与倒放合成）、以及可选纯 Python `gTTS` + `flet-audio` 在线朗读方案
@@ -77,12 +77,11 @@ python Aminoac/check.py
 ## 💻 启动方式
 
 ```powershell
-# 启动 Flet 新版界面（推荐）
+# 启动 Flet 应用
 python flet_Main.py
-
-# 启动 Tkinter 经典界面
-python Aminoac/main.py
 ```
+
+> 旧版 Tkinter 入口 `python Aminoac/main.py` 已停止维护。
 
 ## 🧪 运行测试
 
@@ -92,9 +91,11 @@ python -m unittest discover -s tests -v
 
 ## 📦 打包与发布（EXE / macOS / APK）
 
-- **Windows EXE**：`flet pack`（Flet 版）与 PyInstaller（Tkinter 版），使用 `assets/icon.ico`。
+- **Windows EXE**：通过 `flet pack`（基于 PyInstaller）与 `assets/icon.ico` 构建 `AminoacTranslate-Flet.exe`（Tkinter 版已停止 CI 构建）。
 - **macOS 应用**：在 macOS 或 CI 的 `build-macos`（`macos-15`）上通过 `flet pack` + `assets/icon.icns` 构建 `.app` 并压缩为 `.zip`。
-- **Android APK**：仅 Flet 版可通过 `flet build apk`（`arm64-v8a`）打包。`pyproject.toml` 核心依赖仅保留纯 Python 包（`flet`、`pypinyin`、`jieba`、`charset-normalizer`），并通过 `tool.flet.source_packages = ["jieba"]` 支持无 wheel 的纯 Python 源码包；可选移动端在线音频依赖位于 `[project.optional-dependencies].mobile-audio`。
+- **Android APK 与音频路线**：仅 Flet 版可通过 `flet build apk`（`arm64-v8a`）打包。`pyproject.toml` 默认核心依赖保持纯 Python 精简集（`flet`、`pypinyin`、`jieba`、`charset-normalizer`），并通过 `tool.flet.source_packages = ["jieba"]` 支持源码包。Android 音频提供两条清晰路线：
+  - **路线 A（推荐，离线真倒放）**：`pyjnius`（调用系统 `android.speech.tts.TextToSpeech`）+ 纯 stdlib `reverse_wav_file()` + `flet-audio`（播放倒放 WAV）。因 `pyjnius` 二进制兼容性，建议打包时固定 **Python 3.12**（`flet build apk --python-version 3.12` 或 `requires-python = ">=3.12,<3.13"`）。
+  - **路线 B（零原生桥接，在线原音）**：安装 `[project.optional-dependencies].mobile-audio`（`flet-audio` + 纯 Python `gTTS`），直接兼容 Python 3.14，但需联网且仅支持原音 MP3 播放/导出。
 - **Android 正式签名**：CI 通过 GitHub Secrets 自动签名（未配置时自动回退 debug 签名）。本地用 JDK 生成密钥（**切勿提交到仓库**）：
 
   ```bash

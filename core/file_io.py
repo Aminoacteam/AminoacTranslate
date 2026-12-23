@@ -1,6 +1,7 @@
 """File IO utilities for reading documents and preparing text for translation."""
 import importlib.util
 import os
+import zipfile
 
 from .subtitle import is_subtitle_file, translate_srt, translate_vtt
 from .translate import (
@@ -28,6 +29,7 @@ __all__ = [
     "process_file",
     "process_file_to_text",
     "batch_translate_files",
+    "create_zip_from_files",
 ]
 
 
@@ -319,3 +321,23 @@ def batch_translate_files(
             failed.append((src_path, str(exc)))
 
     return {"succeeded": succeeded, "failed": failed}
+
+
+def create_zip_from_files(file_paths, zip_path: str) -> str:
+    """将多个文件打包为单个 ZIP 归档（使用基础文件名，避免暴露本机路径）。"""
+    os.makedirs(os.path.dirname(os.path.abspath(zip_path)), exist_ok=True)
+    used_names = set()
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for path in file_paths:
+            if not path or not os.path.exists(path):
+                continue
+            name = os.path.basename(path)
+            stem, ext = os.path.splitext(name)
+            arcname = name
+            counter = 2
+            while arcname.lower() in used_names:
+                arcname = f"{stem}_{counter}{ext}"
+                counter += 1
+            used_names.add(arcname.lower())
+            zf.write(path, arcname=arcname)
+    return zip_path

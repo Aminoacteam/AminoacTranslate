@@ -160,12 +160,42 @@ DEFAULT_TRANSLATION_OPTIONS = {
     "reverse_sentence_order": True,
     "keep_ascii": False,
     "auto_capitalize": True,
+    "trim_punct_space": False,
+    "normalize_ascii_punct": False,
 }
 
 _PUNCT_ONLY_RE = re.compile(r"^[\s，,。\.！!？?；;：:、（）()\[\]【】“”\"'‘’—…·\-]+$")
 _ASCII_ONLY_RE = re.compile(r"^[A-Za-z0-9_@#%&+\-*/=<>'\"`~^|]+$")
 _SENTENCE_SPLIT_RE = re.compile(r"[^。！？!?\n]+(?:[。！？!?]+|$)")
 _SENTENCE_TAIL_RE = re.compile(r"^(.*?)([。！？!?]*)$")
+_CN_TO_ASCII_PUNCT = str.maketrans(
+    {
+        "，": ",",
+        "。": ".",
+        "！": "!",
+        "？": "?",
+        "；": ";",
+        "：": ":",
+        "、": ",",
+        "（": "(",
+        "）": ")",
+        "【": "[",
+        "】": "]",
+        "“": '"',
+        "”": '"',
+        "‘": "'",
+        "’": "'",
+    }
+)
+_SPACE_AFTER_CN_PUNCT_RE = re.compile(r"([，；：、。！？（）【】])\s+")
+
+
+def _apply_punct_options(text: str, opts: dict) -> str:
+    if opts.get("trim_punct_space"):
+        text = _SPACE_AFTER_CN_PUNCT_RE.sub(r"\1", text)
+    if opts.get("normalize_ascii_punct"):
+        text = text.translate(_CN_TO_ASCII_PUNCT)
+    return text
 
 
 def _normalize_options(options=None) -> dict:
@@ -287,7 +317,9 @@ def translate_with_punctuation(
     if opts["reverse_sentence_order"]:
         processed_sentences.reverse()
     result = " ".join(s for s in processed_sentences if s).strip()
-    return _capitalize_sentences(result) if opts["auto_capitalize"] else result
+    if opts["auto_capitalize"]:
+        result = _capitalize_sentences(result)
+    return _apply_punct_options(result, opts)
 
 
 def translate_paragraphs(
@@ -412,7 +444,8 @@ def reverse_aminoac_to_pinyin(
 
         if opts["reverse_sentence_order"]:
             restored_sentences.reverse()
-        return " ".join(s for s in restored_sentences if s).strip()
+        restored_line = " ".join(s for s in restored_sentences if s).strip()
+        return _apply_punct_options(restored_line, opts)
 
     if "\n" in text.strip():
         return "\n".join(_restore_line(p.strip()) for p in text.splitlines() if p.strip())

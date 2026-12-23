@@ -17,6 +17,10 @@
 - 新增逆向还原模式（`⇄` 阿弥诺斯语 → 拼音/词典反查）、逐词对照弹窗（支持一键加入词典）、用户偏好持久化（`core/settings.py`，含历史保留上限设置）及自定义词典 JSON/CSV 合并/覆盖导入导出
 - 修复逆向还原模式界面布局：将风格下拉菜单与说明自动切换至左侧输入栏，右侧显示「拼音 / 词典还原」
 - 新增移动端 TTS / 音频方案（`core/mobile_audio.py`）：纯标准库 `reverse_wav_file()` 逐帧倒放 PCM WAV、Android `pyjnius` 离线 `TextToSpeech` 桥接（支持语速与倒放合成 WAV）、以及可选纯 Python `gTTS` + `flet-audio` 在线朗读方案，并同步更新 `readme.md` 与 `pyproject.toml`
+- 新增标点排版开关（`trim_punct_space` 去掉中文标点后多余空格、`normalize_ascii_punct` 中文标点转英文标点）
+- 新增批量翻译结果一键打包 ZIP（`create_zip_from_files()`）
+- 新增历史记录置顶/收藏（`HistoryRecord.pinned` 与 `prune_history()`），置顶项排在最前且不受上限裁剪与清空影响
+- 停止维护 Tkinter 版本（CI 移除 Tkinter EXE 构建步骤，仅保留源码存档）并明确 Android 音频两条落地路线（离线 `pyjnius` + Python 3.12 / 在线 `gTTS` + `flet-audio`）
 
 ## 更新日志 （2026-12-23）
 - 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口

@@ -25,6 +25,7 @@ from core.mobile_audio import play_with_flet_audio
 from core.file_io import (
     DOCX_SUPPORT,
     batch_translate_files,
+    create_zip_from_files,
     export_docx,
     process_file_to_text,
     supported_extensions,
@@ -35,6 +36,7 @@ from core.history import (
     HistoryRecord,
     export_history,
     load_history,
+    prune_history,
     save_history,
 )
 from core.settings import load_settings, save_settings
@@ -273,9 +275,7 @@ def main(page: ft.Page):
 
     def record_history(source: str, target: str, style):
         history_records.insert(0, HistoryRecord(source, target, style))
-        limit = app_state["max_history"]
-        if len(history_records) > limit:
-            del history_records[limit:]
+        history_records[:] = prune_history(history_records, app_state["max_history"])
         try:
             save_history(history_records)
         except Exception as exc:
@@ -302,8 +302,9 @@ def main(page: ft.Page):
         except (TypeError, ValueError):
             return
         persist_settings()
-        if len(history_records) > app_state["max_history"]:
-            del history_records[app_state["max_history"] :]
+        pruned = prune_history(history_records, app_state["max_history"])
+        if len(pruned) != len(history_records):
+            history_records[:] = pruned
             try:
                 save_history(history_records)
             except Exception:
@@ -338,6 +339,8 @@ def main(page: ft.Page):
                     _make_option_switch("reverse_sentence_order", "反转句子顺序"),
                     _make_option_switch("keep_ascii", "保留英文与数字原样（不倒序）"),
                     _make_option_switch("auto_capitalize", "句首字母自动大写"),
+                    _make_option_switch("trim_punct_space", "去掉中文标点后的多余空格"),
+                    _make_option_switch("normalize_ascii_punct", "中文标点转为英文标点"),
                     ft.Divider(height=1, color=palette["divider"]),
                     max_history_dropdown,
                 ],
@@ -787,6 +790,39 @@ def main(page: ft.Page):
                 f"成功 {len(ok_list)} / 失败 {len(err_list)} → {output_dir}",
                 style,
             )
+
+            async def _export_batch_zip(_):
+                dst_paths = [dst for _, dst in ok_list]
+                if not dst_paths:
+                    notify("没有可打包的输出文件")
+                    return
+                zip_path = await file_picker.save_file(
+                    dialog_title="打包批量翻译结果为 ZIP",
+                    file_name="aminoac_batch_results.zip",
+                    file_type=ft.FilePickerFileType.CUSTOM,
+                    allowed_extensions=["zip"],
+                )
+                if not zip_path:
+                    return
+                try:
+                    await asyncio.to_thread(create_zip_from_files, dst_paths, zip_path)
+                    notify(f"已打包 ZIP：{os.path.basename(zip_path)}")
+                except Exception as zip_exc:
+                    notify(f"打包 ZIP 失败：{zip_exc}", is_error=True)
+
+            dialog_actions = [
+                ft.TextButton(content="关闭", on_click=lambda _: page.pop_dialog()),
+            ]
+            if ok_list:
+                dialog_actions.insert(
+                    0,
+                    ft.TextButton(
+                        content="打包为 ZIP",
+                        icon=ft.Icons.FOLDER_ZIP,
+                        on_click=_export_batch_zip,
+                    ),
+                )
+
             page.show_dialog(
                 ft.AlertDialog(
                     title=ft.Text("批量翻译完成", size=18, weight=ft.FontWeight.W_600),
@@ -798,7 +834,7 @@ def main(page: ft.Page):
                             tight=True,
                         ),
                     ),
-                    actions=[ft.TextButton(content="确定", on_click=lambda _: page.pop_dialog())],
+                    actions=dialog_actions,
                     actions_alignment=ft.MainAxisAlignment.END,
                 )
             )
@@ -1279,14 +1315,30 @@ def main(page: ft.Page):
     def clear_history_click(e):
         if not history_records:
             return
-        history_records.clear()
+        pinned_only = [r for r in history_records if r.pinned]
+        if len(pinned_only) == len(history_records):
+            notify("当前记录均已置顶收藏，如需清空请先取消置顶")
+            return
+        history_records[:] = pinned_only
         try:
             save_history(history_records)
         except Exception as exc:
             notify(f"清空历史失败：{exc}", is_error=True)
             return
         refresh_history()
-        notify("历史记录已清空")
+        notify("已清空未置顶的历史记录" if pinned_only else "历史记录已清空")
+
+    def toggle_pin_record(record: HistoryRecord):
+        if record in history_records:
+            record.pinned = not record.pinned
+            history_records[:] = prune_history(history_records, max(app_state["max_history"], len(history_records)))
+            try:
+                save_history(history_records)
+            except Exception as exc:
+                notify(f"更新置顶状态失败：{exc}", is_error=True)
+                return
+            refresh_history()
+            page.update()
 
     def delete_record(record: HistoryRecord):
         if record in history_records:
@@ -1351,9 +1403,12 @@ def main(page: ft.Page):
             def _on_delete(_, record=rec):
                 delete_record(record)
 
+            def _on_pin(_, record=rec):
+                toggle_pin_record(record)
+
             card = ft.Container(
                 bgcolor=palette["surface"],
-                border=ft.Border.all(1, palette["border"]),
+                border=ft.Border.all(1, "#F59E0B" if rec.pinned else palette["border"]),
                 border_radius=8,
                 padding=ft.Padding.symmetric(horizontal=14, vertical=10),
                 content=ft.Row(
@@ -1385,6 +1440,13 @@ def main(page: ft.Page):
                         ),
                         ft.Row(
                             [
+                                ft.IconButton(
+                                    icon=ft.Icons.STAR if rec.pinned else ft.Icons.STAR_BORDER,
+                                    icon_size=18,
+                                    icon_color="#F59E0B" if rec.pinned else palette["muted"],
+                                    tooltip="取消置顶收藏" if rec.pinned else "置顶收藏（不受上限裁剪）",
+                                    on_click=_on_pin,
+                                ),
                                 ft.IconButton(
                                     icon=ft.Icons.RESTORE,
                                     icon_size=18,
