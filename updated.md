@@ -1,5 +1,14 @@
 # 更新日志
 
+## 更新日志 （2026-12-23）
+- 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口
+- 完善 Flet 0.85.3 桌面客户端（原生 `FilePicker` 异步文件选择/保存、历史记录同步/恢复/清空、字符计数、后台线程文档翻译与倒放朗读）
+- 修复核心模块已知问题：标点正则丢文本、`CUSTOM_TRANSLATION_DICT` 默认未生效、`Style.TONE2` 数字拆分、`split_long_text` 空片段、UTF-8/GB18030 编码识别及历史时间戳持久化
+- 修复 Tkinter 界面线程安全问题并统一复用 `core/audio.py`
+- 清理冗余/空文件与临时缓存，取消追踪 `Aminoac/Libs/` 并新增 `.gitignore`
+- 对齐 `Aminoac/requirements.txt` 与 `Aminoac/check.py`
+- 新增 `tests/test_core.py` 单元测试与 GitHub Actions CI/Windows 打包工作流
+
 ## 更新日志 （2026-07-11）
 - 添加虚拟环境
 - 添加github action自动打包

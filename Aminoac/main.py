@@ -51,8 +51,9 @@ __email__ = "@gmail.com"
 import os
 import sys
 base_dir = os.path.dirname(os.path.abspath(__file__))
-libs_path = os.path.join(base_dir, "libs")
-sys.path.insert(0, libs_path)
+libs_path = os.path.join(base_dir, "Libs")
+if os.path.isdir(libs_path):
+    sys.path.insert(0, libs_path)
 # Ensure project root is importable (so `core` and `gui` packages resolve)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
@@ -124,38 +125,61 @@ import re
 # ---------- 与 docx 结合的示例流程 -------------
 # translation helpers are provided by core.translate
 
-def process_file_translation(tone_style):
-    """文件翻译处理"""
-    try:
-        file_path = filedialog.askopenfilename(filetypes=FILE_TYPES)
-        if not file_path:
+def process_file_translation(tone_style, root=None):
+    """文件翻译处理：对话框在主线程打开，耗时翻译放在后台线程执行。"""
+    file_path = filedialog.askopenfilename(filetypes=FILE_TYPES)
+    if not file_path:
+        return
+
+    if root is None:
+        # 兼容未传 root 的直接调用（同步执行）
+        try:
+            translated = process_file(file_path, tone_style)
+            save_path = filedialog.asksaveasfilename(
+                defaultextension=".txt",
+                filetypes=[('文本文档', '*.txt')]
+            )
+            if not save_path:
+                return
+            with open(save_path, 'w', encoding='utf-8') as f:
+                f.write('\n\n'.join(translated))
+            messagebox.showinfo("完成", f"文件已保存至：\n{save_path}")
+        except Exception as e:
+            messagebox.showerror("错误", f"文件处理失败：{str(e)}")
+        return
+
+    progress_window = tk.Toplevel(root)
+    progress_window.title("处理中")
+    progress_label = ttk.Label(progress_window, text="正在处理文件...")
+    progress_label.pack(padx=20, pady=20)
+    progress_window.grab_set()
+
+    def _on_done(translated=None, error=None):
+        progress_window.destroy()
+        if error is not None:
+            messagebox.showerror("错误", f"文件处理失败：{str(error)}")
             return
-
-        progress_window = tk.Toplevel()
-        progress_label = ttk.Label(progress_window, text="正在处理文件...")
-        progress_label.pack(padx=20, pady=20)
-        progress_window.grab_set()
-
-        # 读取并翻译文件内容 (核心逻辑委托给 core.file_io.process_file)
-        translated = process_file(file_path, tone_style)
-
-        # 保存结果
         save_path = filedialog.asksaveasfilename(
             defaultextension=".txt",
             filetypes=[('文本文档', '*.txt')]
         )
-        if not save_path:  # 用户取消保存操作
+        if not save_path:
             return
+        try:
+            with open(save_path, 'w', encoding='utf-8') as f:
+                f.write('\n\n'.join(translated))
+            messagebox.showinfo("完成", f"文件已保存至：\n{save_path}")
+        except Exception as e:
+            messagebox.showerror("错误", f"文件保存失败：{str(e)}")
 
-        with open(save_path, 'w', encoding='utf-8') as f:
-            f.write('\n\n'.join(translated))
-        messagebox.showinfo("完成", f"文件已保存至：\n{save_path}")
+    def _worker():
+        try:
+            translated = process_file(file_path, tone_style)
+            root.after(0, lambda: _on_done(translated=translated))
+        except Exception as e:
+            root.after(0, lambda err=e: _on_done(error=err))
 
-    except Exception as e:
-        messagebox.showerror("错误", f"文件处理失败：{str(e)}")
-    finally:
-        if 'progress_window' in locals():
-            progress_window.destroy()
+    threading.Thread(target=_worker, daemon=True).start()
 
 # history persistence is provided by core.history
 

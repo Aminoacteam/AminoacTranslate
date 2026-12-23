@@ -1,10 +1,8 @@
-import os
-import time
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, scrolledtext, filedialog
-from pydub import AudioSegment
-from pydub.playback import play
+from tkinter import ttk, messagebox, scrolledtext
+
+from core.audio import speak_text_in_thread
 
 
 class TranslationApp:
@@ -17,7 +15,6 @@ class TranslationApp:
         self.setup_ui()
         self.history_records = self.services['load_history']()
         self.audio_lock = threading.Lock()
-        self.engine = self.init_tts_engine()
 
     def setup_ui(self):
         style = ttk.Style()
@@ -64,10 +61,9 @@ class TranslationApp:
 
         ttk.Button(btn_frame,
                    text="翻译文档",
-                   command=lambda: threading.Thread(
-                       target=self.services['process_file_translation'],
-                       args=(self.get_current_style(),)
-                   ).start()).pack(side=tk.LEFT, padx=5)
+                   command=lambda: self.services['process_file_translation'](
+                       self.get_current_style(), self.root
+                   )).pack(side=tk.LEFT, padx=5)
 
         ttk.Button(btn_frame,
                    text="复制结果",
@@ -154,23 +150,7 @@ class TranslationApp:
 
         tree.bind("<Double-1>", on_double_click)
 
-    def init_tts_engine(self):
-        try:
-            engine = self.services['pyttsx3'].init()
-            for voice in engine.getProperty('voices'):
-                if 'Chinese' in voice.name:
-                    engine.setProperty('voice', voice.id)
-                    engine.setProperty('rate', 160)
-                    return engine
-            messagebox.showwarning("警告", "未找到中文语音引擎")
-            return None
-        except Exception as e:
-            messagebox.showerror("错误", f"语音引擎初始化失败：{str(e)}")
-            return None
-
     def speak_aminoac(self):
-        if not self.engine:
-            return
         input_text = self.input_area.get("1.0", tk.END).strip()
         if not input_text:
             messagebox.showinfo("提示", "没有可朗读的内容")
@@ -179,43 +159,16 @@ class TranslationApp:
         def _speak_thread():
             try:
                 with self.audio_lock:
-                    self.engine.save_to_file(input_text, self.services['TEMP_AUDIO'])
-                    self.engine.runAndWait()
-                    time.sleep(0.1)
-                    if not os.path.exists(self.services['TEMP_AUDIO']):
-                        raise FileNotFoundError("音频文件未生成")
-                    audio = AudioSegment.from_wav(self.services['TEMP_AUDIO'])
-                    reversed_audio = audio.reverse()
-                    played = False
-                    try:
-                        play(reversed_audio)
-                        played = True
-                    except Exception as e:
-                        print(f"pydub play failed: {e}")
-                    if not played:
-                        rev_path = os.path.join(self.services['HISTORY_DIR'], f"reversed_audio_{int(time.time()*1000)}.wav")
-                        import wave as _wave
-                        with _wave.open(rev_path, 'wb') as wf:
-                            wf.setnchannels(reversed_audio.channels)
-                            wf.setsampwidth(reversed_audio.sample_width)
-                            wf.setframerate(reversed_audio.frame_rate)
-                            wf.writeframes(reversed_audio.raw_data)
-                        try:
-                            from playsound import playsound
-                            playsound(rev_path)
-                        except Exception as e:
-                            try:
-                                import winsound
-                                winsound.PlaySound(os.path.abspath(rev_path), winsound.SND_FILENAME)
-                            except Exception as e2:
-                                messagebox.showerror("错误", f"播放失败：{e2}")
-                    try:
-                        if os.path.exists(self.services['TEMP_AUDIO']):
-                            os.remove(self.services['TEMP_AUDIO'])
-                    except Exception:
-                        pass
+                    speak_text_in_thread(
+                        input_text,
+                        self.services['TEMP_AUDIO'],
+                        self.services['HISTORY_DIR'],
+                    )
             except Exception as e:
-                messagebox.showerror("错误", f"朗读失败：{str(e)}")
+                self.root.after(
+                    0,
+                    lambda err=e: messagebox.showerror("错误", f"朗读失败：{str(err)}"),
+                )
 
         threading.Thread(target=_speak_thread, daemon=True).start()
 
