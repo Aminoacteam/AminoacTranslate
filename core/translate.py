@@ -452,6 +452,47 @@ def reverse_aminoac_to_pinyin(
     return _restore_line(text.strip())
 
 
+_SOURCE_LABELS = {
+    "dict": "词典",
+    "punct": "标点",
+    "ascii": "保留",
+    "pinyin": "拼音",
+}
+
+
+def format_breakdown(rows, fmt: str = "md") -> str:
+    """将逐词对照结果格式化为 Markdown 表格或纯文本 TXT。"""
+    if fmt == "md":
+        lines = [
+            "| 分词 | 拼音 | 结果 | 来源 |",
+            "| :--- | :--- | :--- | :--- |",
+        ]
+        for row in rows:
+            src = _SOURCE_LABELS.get(row.get("source", ""), row.get("source", ""))
+            word = str(row.get("word", "")).replace("|", "\\|")
+            py = str(row.get("pinyin", "")).replace("|", "\\|")
+            res = str(row.get("result", "")).replace("|", "\\|")
+            lines.append(f"| {word} | {py} | {res} | {src} |")
+        return "\n".join(lines) + "\n"
+
+    lines = ["分词\t拼音\t结果\t来源"]
+    for row in rows:
+        src = _SOURCE_LABELS.get(row.get("source", ""), row.get("source", ""))
+        lines.append(f"{row.get('word', '')}\t{row.get('pinyin', '')}\t{row.get('result', '')}\t{src}")
+    return "\n".join(lines) + "\n"
+
+
+def export_breakdown(rows, output_path: str) -> str:
+    """导出逐词对照表为 Markdown（.md）或纯文本（.txt）。"""
+    ext = os.path.splitext(output_path)[1].lower()
+    fmt = "md" if ext == ".md" else "txt"
+    content = format_breakdown(rows, fmt=fmt)
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return output_path
+
+
 def split_long_text(text: str, max_length: int = 50):
     """将长文本按标点符号或固定长度分段，避免生成空片段。"""
     if not text:

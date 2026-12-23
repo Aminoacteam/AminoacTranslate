@@ -34,7 +34,9 @@ from core.subtitle import is_subtitle_file, translate_srt, translate_vtt
 from core.translate import (
     TONE_STYLES,
     detect_and_translate,
+    export_breakdown,
     export_custom_dict,
+    format_breakdown,
     import_custom_dict,
     reload_custom_dict,
     reverse_aminoac_to_pinyin,
@@ -519,6 +521,24 @@ class TestReverseAndBreakdown(unittest.TestCase):
         self.assertEqual(by_word["Python"]["source"], "ascii")
         self.assertEqual(by_word["你好"]["source"], "pinyin")
         self.assertEqual(by_word["你好"]["result"], "oahin")
+
+    def test_format_and_export_breakdown(self):
+        rows = translate_breakdown("4 你好", TONE_STYLES[2], custom_dict={"4": "Hello"})
+        md = format_breakdown(rows, fmt="md")
+        self.assertIn("| 分词 | 拼音 | 结果 | 来源 |", md)
+        self.assertIn("| 4 | - | Hello | 词典 |", md)
+        txt = format_breakdown(rows, fmt="txt")
+        self.assertIn("你好\tnihao\toahin\t拼音", txt)
+
+        with tempfile.TemporaryDirectory() as td:
+            md_path = os.path.join(td, "b.md")
+            txt_path = os.path.join(td, "b.txt")
+            export_breakdown(rows, md_path)
+            export_breakdown(rows, txt_path)
+            with open(md_path, "r", encoding="utf-8") as f:
+                self.assertEqual(f.read(), md)
+            with open(txt_path, "r", encoding="utf-8") as f:
+                self.assertEqual(f.read(), txt)
 
 
 class TestSettingsPersistence(unittest.TestCase):

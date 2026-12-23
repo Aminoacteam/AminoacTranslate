@@ -582,11 +582,14 @@ def main(page: ft.Page):
             return
         show_breakdown_dialog(
             page=page,
+            file_picker=file_picker,
             source_text=source_text,
             style=current_style(),
             translation_options=translation_options,
             get_palette=palette,
             on_add_to_dict=lambda word: dict_ctrl.open(prefill_word=word),
+            copy_to_clipboard=copy_to_clipboard,
+            notify=notify,
         )
 
     # --- 工具栏按钮 ---

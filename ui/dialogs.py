@@ -13,7 +13,9 @@ from core.audio import (
 from core.file_io import create_zip_from_files
 from core.translate import (
     CUSTOM_TRANSLATION_DICT,
+    export_breakdown,
     export_custom_dict,
+    format_breakdown,
     import_custom_dict,
     save_custom_dict,
     translate_breakdown,
@@ -106,6 +108,15 @@ class DictDialogController:
 
         palette = self.get_palette()
         self.list_view = ft.ListView(height=240, spacing=6, padding=0)
+        self.search_field = ft.TextField(
+            hint_text="搜索关键词或译文...",
+            prefix_icon=ft.Icons.SEARCH,
+            dense=True,
+            height=38,
+            text_size=13,
+            content_padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+            on_change=lambda e: (self.refresh(), self.page.update()),
+        )
         self.key_field = ft.TextField(
             label="原文关键词",
             hint_text="例如：阿弥诺斯",
@@ -152,6 +163,7 @@ class DictDialogController:
                             vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         ),
                         ft.Divider(height=1, color=palette["divider"]),
+                        self.search_field,
                         self.list_view,
                         ft.Row(
                             [
@@ -196,17 +208,26 @@ class DictDialogController:
     def refresh(self):
         palette = self.get_palette()
         self.list_view.controls.clear()
-        if not CUSTOM_TRANSLATION_DICT:
+        query = (self.search_field.value or "").strip().lower()
+        items = [
+            (word, replacement)
+            for word, replacement in CUSTOM_TRANSLATION_DICT.items()
+            if not query
+            or query in str(word).lower()
+            or query in str(replacement).lower()
+        ]
+        if not items:
+            empty_msg = "未找到匹配的词条" if (CUSTOM_TRANSLATION_DICT and query) else "暂无自定义词条"
             self.list_view.controls.append(
                 ft.Container(
-                    content=ft.Text("暂无自定义词条", color=palette["muted"], size=13),
+                    content=ft.Text(empty_msg, color=palette["muted"], size=13),
                     padding=16,
                     alignment=ft.Alignment(0, 0),
                 )
             )
             return
 
-        for word, replacement in CUSTOM_TRANSLATION_DICT.items():
+        for word, replacement in items:
             def _delete_entry(_, w=word):
                 updated = dict(CUSTOM_TRANSLATION_DICT)
                 updated.pop(w, None)
@@ -497,15 +518,42 @@ class TtsDialogController:
 
 def show_breakdown_dialog(
     page: ft.Page,
+    file_picker: ft.FilePicker,
     source_text: str,
     style,
     translation_options: dict,
     get_palette,
     on_add_to_dict,
+    copy_to_clipboard,
+    notify,
 ):
     palette = get_palette()
     rows = translate_breakdown(source_text, style, options=translation_options)
     list_view = ft.ListView(height=300, spacing=6, padding=0)
+
+    async def _copy_md(_):
+        if not rows:
+            notify("暂无可复制的对照内容")
+            return
+        await copy_to_clipboard(format_breakdown(rows, fmt="md"), "已复制 Markdown 对照表")
+
+    async def _export_click(_):
+        if not rows:
+            notify("暂无可导出的对照内容")
+            return
+        save_path = await file_picker.save_file(
+            dialog_title="导出逐词对照表",
+            file_name="aminoac_breakdown.md",
+            file_type=ft.FilePickerFileType.CUSTOM,
+            allowed_extensions=["md", "txt"],
+        )
+        if not save_path:
+            return
+        try:
+            await asyncio.to_thread(export_breakdown, rows, save_path)
+            notify(f"对照表已导出：{os.path.basename(save_path)}")
+        except Exception as exc:
+            notify(f"导出对照表失败：{exc}", is_error=True)
     for row in rows:
         src_tag = _SOURCE_BADGE_MAP.get(row["source"], row["source"])
 
@@ -575,7 +623,19 @@ def show_breakdown_dialog(
                     tight=True,
                 ),
             ),
-            actions=[ft.TextButton(content="关闭", on_click=lambda _: page.pop_dialog())],
+            actions=[
+                ft.TextButton(
+                    content="复制表格",
+                    icon=ft.Icons.CONTENT_COPY,
+                    on_click=_copy_md,
+                ),
+                ft.TextButton(
+                    content="导出对照表",
+                    icon=ft.Icons.FILE_DOWNLOAD,
+                    on_click=_export_click,
+                ),
+                ft.TextButton(content="关闭", on_click=lambda _: page.pop_dialog()),
+            ],
             actions_alignment=ft.MainAxisAlignment.END,
         )
     )
