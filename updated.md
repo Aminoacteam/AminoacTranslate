@@ -24,6 +24,8 @@
 - 启用 Android 音频方案 A：`pyproject.toml` 添加 `flet-audio>=0.85.3` 与 `pyjnius; sys_platform == 'android'`；`core/mobile_audio.py` 新增 `_resolve_android_context()`（兼容 `PythonActivity.mActivity` 与 `ActivityThread.currentApplication()` 回退）
 - 模块化重构 `flet_Main.py`：拆分出 `ui/theme.py`、`ui/history_panel.py` 与 `ui/dialogs.py`，主入口更清晰易维护
 - 新增自定义词典弹窗实时搜索框与逐词对照表复制/导出（Markdown `.md` / `.txt`）
+- 新增 GitHub Issue / PR 模板与 `readme.md` 翻译规则示例表（均经实际引擎输出验证）
+- 新增初次启动动画引导弹窗（`ui/onboarding.py`，基于 `AnimatedSwitcher` 淡入淡出过渡 + 进度条与圆点动画），支持随时点击顶栏 `?` 重播
 
 ## 更新日志 （2026-12-23）
 - 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口

@@ -555,6 +555,7 @@ class TestSettingsPersistence(unittest.TestCase):
                     "tts_voice_id": "voice-1",
                     "tts_rate": 50,
                     "tts_reverse": False,
+                    "onboarding_completed": True,
                 },
                 path=sp,
             )
@@ -565,6 +566,7 @@ class TestSettingsPersistence(unittest.TestCase):
             self.assertEqual(loaded["max_history"], 500)
             self.assertEqual(loaded["tts_rate"], 100)
             self.assertFalse(loaded["tts_reverse"])
+            self.assertTrue(loaded["onboarding_completed"])
             self.assertTrue(loaded["options"]["keep_ascii"])
             self.assertFalse(loaded["options"]["auto_capitalize"])
             self.assertTrue(loaded["options"]["reverse_word_order"])

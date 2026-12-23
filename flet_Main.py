@@ -45,6 +45,7 @@ from ui.dialogs import (
     show_breakdown_dialog,
 )
 from ui.history_panel import HistoryPanel
+from ui.onboarding import show_onboarding_dialog
 from ui.theme import get_palette
 
 TEMP_AUDIO = os.path.join(HISTORY_DIR, "temp_audio.wav")
@@ -73,6 +74,7 @@ def main(page: ft.Page):
         "palette": get_palette(user_settings["theme_mode"] == "dark"),
         "mode": user_settings["mode"],
         "max_history": user_settings["max_history"],
+        "onboarding_completed": user_settings["onboarding_completed"],
         "is_speaking": False,
     }
     translation_options = dict(user_settings["options"])
@@ -130,6 +132,7 @@ def main(page: ft.Page):
                     "tts_voice_id": tts_settings["voice_id"],
                     "tts_rate": tts_settings["rate"],
                     "tts_reverse": tts_settings["reverse"],
+                    "onboarding_completed": state["onboarding_completed"],
                 }
             )
         except Exception:
@@ -761,7 +764,7 @@ def main(page: ft.Page):
         pane_divider.color = p["border"]
         translation_card.bgcolor = p["surface"]
         translation_card.border = ft.Border.all(1, p["border"])
-        for btn in (upload_button, batch_button, clear_button, copy_button, breakdown_button, save_button, rules_button, theme_button):
+        for btn in (upload_button, batch_button, clear_button, copy_button, breakdown_button, save_button, rules_button, help_button, theme_button):
             btn.icon_color = p["muted"]
         mode_toggle_button.icon_color = p["primary"]
         speak_button.icon_color = p["muted"] if tts_enabled else p["disabled"]
@@ -777,6 +780,24 @@ def main(page: ft.Page):
         persist_settings()
         apply_theme()
 
+    def mark_onboarding_done():
+        state["onboarding_completed"] = True
+        persist_settings()
+
+    def open_onboarding_click(e=None):
+        show_onboarding_dialog(
+            page=page,
+            get_palette=palette,
+            on_complete=mark_onboarding_done,
+        )
+
+    help_button = ft.IconButton(
+        icon=ft.Icons.HELP_OUTLINE,
+        icon_color=p0["muted"],
+        tooltip="查看按钮功能引导",
+        on_click=open_onboarding_click,
+    )
+
     theme_button = ft.IconButton(
         icon=ft.Icons.LIGHT_MODE if state["is_dark"] else ft.Icons.DARK_MODE,
         icon_color=p0["muted"],
@@ -787,7 +808,7 @@ def main(page: ft.Page):
     page.on_keyboard_event = lambda e: translate_click() if (e.ctrl or e.meta) and e.key == "Enter" else None
 
     header = ft.Row(
-        [app_logo, app_title, version_badge, ft.Container(expand=True), dict_ctrl.button, rules_button, theme_button],
+        [app_logo, app_title, version_badge, ft.Container(expand=True), dict_ctrl.button, rules_button, help_button, theme_button],
         spacing=4,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
@@ -798,6 +819,10 @@ def main(page: ft.Page):
         expand=True,
     )
     page.add(ft.SafeArea(root_layout, expand=True) if is_mobile else root_layout)
+
+    # 初次启动自动展示带动画的按钮功能引导
+    if not state["onboarding_completed"]:
+        open_onboarding_click()
 
 
 if __name__ == "__main__":

@@ -26,7 +26,24 @@
 - **跨平台语音朗读与音频导出**：
   - **桌面端（Windows / macOS）**：`pyttsx3` + `pydub`（识别 Windows/macOS 常见中文语音、兼容 macOS AIFF 与 `afplay`），支持系统语音选择、语速调节（`100–260`）、原音/倒放切换及导出 WAV
   - **移动端（Android）**：新增 [core/mobile_audio.py](core/mobile_audio.py)——支持纯标准库 `reverse_wav_file()` 逐帧倒放 PCM WAV、通过 `pyjnius` 调用系统离线 `android.speech.tts.TextToSpeech`（支持语速与倒放合成）、以及可选纯 Python `gTTS` + `flet-audio` 在线朗读方案
-- **主题与快捷键**：支持浅/深色模式切换与 `Ctrl+Enter`（macOS 为 `⌘+Enter`）快速翻译
+- **主题、快捷键与新手引导**：支持浅/深色模式切换、`Ctrl+Enter`（macOS 为 `⌘+Enter`）快速翻译，以及初次启动自动弹出的**带动画按钮功能引导**（可随时点击顶栏 `?` 按钮重播）
+
+## 🔁 翻译规则示例表
+
+以下输出均由当前 `core/translate.py` 实际计算生成：
+
+| 模式 / 选项 | 输入 | 输出 | 说明 |
+| :--- | :--- | :--- | :--- |
+| 古韵（`Style.TONE`） | `你好世界` | `Èijìhs oǎhǐn` | 分词 → 带声调拼音 → 字符倒序 + 词序反转 |
+| 音韵（`Style.TONE2`） | `你好世界` | `4eij4ihs o3ah3in` | 数字标调，不拆分音节内部数字 |
+| 无声调（`Style.NORMAL`） | `你好世界` | `Eijihs oahin` | 移除全部声调符号 |
+| 默认标点排版 | `你好，世界。` | `Eijihs， oahin。` | 保留中文标点与句首大写 |
+| 去掉中文标点后空格 | `你好，世界。` | `Eijihs，oahin。` | 开启 `trim_punct_space` |
+| 转英文标点 + 去空格 | `你好，世界！` | `Eijihs,oahin!` | 同时开启 `trim_punct_space` 与 `normalize_ascii_punct` |
+| 保留英文与数字 | `你好 Python 2026` | `2026 Python oahin` | 开启 `keep_ascii` |
+| 自定义词典直译 | `4 3` | `World Hello` | 默认词典含 `4: Hello`、`3: World` |
+| 逆向还原（`⇄`） | `Eijihs， oahin。` | `nihao， shijie。` | 逆向还原为正常词序拼音 |
+| 逆向还原（词典反查） | `World Hello` | `4 3` | 命中自定义词典时反查原文 |
 
 ## 📁 项目结构
 
@@ -36,6 +53,7 @@ AminoacTranslate/
 ├── ui/
 │   ├── theme.py              # 浅/深色配色与文本预览工具
 │   ├── history_panel.py      # 历史面板组件（搜索/置顶/导出/清空）
+│   ├── onboarding.py         # 初次启动动画引导弹窗（AnimatedSwitcher）
 │   └── dialogs.py            # 规则偏好、词典、朗读设置、逐词对照与批量汇总弹窗
 ├── Aminoac/
 │   ├── main.py               # Tkinter 桌面入口（保留）

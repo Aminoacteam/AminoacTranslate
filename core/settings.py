@@ -16,6 +16,7 @@ DEFAULT_SETTINGS = {
     "tts_voice_id": None,
     "tts_rate": 160,
     "tts_reverse": True,
+    "onboarding_completed": False,
 }
 
 
@@ -32,7 +33,16 @@ def load_settings(path: str = None) -> dict:
             raw = json.load(f)
         if not isinstance(raw, dict):
             return merged
-        for key in ("tone_style", "theme_mode", "mode", "max_history", "tts_voice_id", "tts_rate", "tts_reverse"):
+        for key in (
+            "tone_style",
+            "theme_mode",
+            "mode",
+            "max_history",
+            "tts_voice_id",
+            "tts_rate",
+            "tts_reverse",
+            "onboarding_completed",
+        ):
             if key in raw:
                 merged[key] = raw[key]
         if isinstance(raw.get("options"), dict):
@@ -53,6 +63,7 @@ def load_settings(path: str = None) -> dict:
         except (TypeError, ValueError):
             merged["tts_rate"] = 160
         merged["tts_reverse"] = bool(merged["tts_reverse"])
+        merged["onboarding_completed"] = bool(merged["onboarding_completed"])
     except Exception:
         pass
     return merged
