@@ -9,7 +9,7 @@
 - **词典搜索与社区词库**：词典弹窗支持实时搜索、JSON/CSV 合并或覆盖导入与导出；新增零成本 GitHub 社区词库（`.github/ISSUE_TEMPLATE/dict_submission.yml`、`dicts/` 静态索引与词库、`core/community_dict.py`、弹窗内「在线词库」「投稿词库」）
 - **历史置顶与导出**：`HistoryRecord` 新增 `pinned` 收藏置顶（不受上限裁剪与清空影响）；支持导出 CSV（`utf-8-sig`）/ JSON / TXT
 - **朗读功能升级与移动端方案**：桌面端新增系统语音选择、语速滑块、原音/倒放切换及导出 WAV；新增 `core/mobile_audio.py`（纯 stdlib `reverse_wav_file()` + Android `pyjnius` 离线 `TextToSpeech` + `flet-audio` 方案 A，以及可选 `gTTS` 在线方案）
-- **新手引导与网页版**：新增 `ui/onboarding.py` 动画引导弹窗（`AnimatedSwitcher` + 进度条与圆点动画，顶栏 `?` 可重播）；新增 `.github/workflows/deploy-web.yml`（`flet publish` → GitHub Pages）及网页版不可用功能提示条
+- **新手引导**：新增 `ui/onboarding.py` 动画引导弹窗（`AnimatedSwitcher` + 进度条与圆点动画，顶栏 `?` 可重播）
 
 ### 修复
 - 统一项目用词为「阿米诺斯语」（修正全部 `阿弥诺斯` 拼写）

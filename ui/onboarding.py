@@ -21,7 +21,7 @@ TOUR_STEPS = [
         "badge": "导入 / 批量 / ZIP",
         "title": "文档、字幕与批量翻译",
         "desc": "左下角支持单个导入 TXT / PDF / DOCX / SRT / VTT；点击批量按钮可多选文件输出到目录，并在完成后一键打包为 ZIP。",
-        "tip": "桌面端 DOCX 保留样式与表格，PDF 需 reportlab 才能导出为 PDF（否则导出 TXT/DOCX）；网页版请勿使用 PDF/DOCX/批量目录与 TTS。",
+        "tip": "桌面端 DOCX 保留样式与表格，PDF 需 reportlab 才能导出为 PDF（否则导出 TXT/DOCX）。",
     },
     {
         "icon": ft.Icons.VOLUME_UP,

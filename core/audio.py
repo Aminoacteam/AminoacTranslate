@@ -37,7 +37,7 @@ from .mobile_audio import (
 TTS_AVAILABLE = (
     pyttsx3 is not None
     and AudioSegment is not None
-    and sys.platform not in ("android", "ios", "emscripten")
+    and sys.platform not in ("android", "ios")
 )
 
 

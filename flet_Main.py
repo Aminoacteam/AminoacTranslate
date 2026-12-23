@@ -56,7 +56,6 @@ TEMP_AUDIO = os.path.join(HISTORY_DIR, "temp_audio.wav")
 
 def main(page: ft.Page):
     # --- 平台与用户偏好初始化 ---
-    is_web = bool(getattr(page, "web", False)) or sys.platform == "emscripten"
     is_mobile = getattr(page, "platform", None) in (
         ft.PagePlatform.ANDROID,
         ft.PagePlatform.IOS,
@@ -64,10 +63,10 @@ def main(page: ft.Page):
     )
     is_macos = getattr(page, "platform", None) == ft.PagePlatform.MACOS
     shortcut_label = "⌘+Enter" if is_macos else "Ctrl+Enter"
-    allowed_exts = ["txt", "srt", "vtt"] if is_web else supported_extensions()
+    allowed_exts = supported_extensions()
     ext_label = " / ".join(ext.upper() for ext in allowed_exts)
 
-    audio_backend = "none" if is_web else get_audio_backend()
+    audio_backend = get_audio_backend()
     if is_mobile and audio_backend == "desktop":
         audio_backend = "none"
     tts_enabled = audio_backend != "none"
@@ -98,7 +97,7 @@ def main(page: ft.Page):
     icon_png = os.path.join(PROJECT_ROOT, "assets", "icon.png")
     icon_ico = os.path.join(PROJECT_ROOT, "assets", "icon.ico")
     page.title = f"AminoacTranslate V{APP_VERSION}"
-    if not is_mobile and not is_web:
+    if not is_mobile:
         page.window.width = 1120
         page.window.height = 820
         page.window.min_width = 920
@@ -436,9 +435,6 @@ def main(page: ft.Page):
             set_busy(False)
 
     async def batch_translate_click(e):
-        if is_web:
-            notify("网页版不支持本机目录批量翻译，请使用桌面版 EXE / App")
-            return
         files = await file_picker.pick_files(
             dialog_title="选择要批量翻译的文件",
             file_type=ft.FilePickerFileType.CUSTOM,
@@ -630,22 +626,13 @@ def main(page: ft.Page):
     upload_button = ft.IconButton(
         icon=ft.Icons.UPLOAD_FILE,
         icon_color=p0["muted"],
-        tooltip=(
-            f"导入单个文档/字幕 ({ext_label}；网页版不支持 PDF/DOCX)"
-            if is_web
-            else f"导入并翻译单个文档/字幕 ({ext_label})"
-        ),
+        tooltip=f"导入并翻译单个文档/字幕 ({ext_label})",
         on_click=translate_file_click,
     )
     batch_button = ft.IconButton(
         icon=ft.Icons.LIBRARY_BOOKS,
-        icon_color=p0["disabled"] if is_web else p0["muted"],
-        disabled=is_web,
-        tooltip=(
-            "网页版暂不支持批量输出到本地目录"
-            if is_web
-            else "批量翻译多个文件（DOCX/PDF 保留对应格式，字幕保留时间轴）"
-        ),
+        icon_color=p0["muted"],
+        tooltip="批量翻译多个文件（DOCX/PDF 保留对应格式，字幕保留时间轴）",
         on_click=batch_translate_click,
     )
     clear_button = ft.IconButton(icon=ft.Icons.CLEAR, icon_color=p0["muted"], tooltip="清空", on_click=clear_click)
@@ -804,9 +791,8 @@ def main(page: ft.Page):
         pane_divider.color = p["border"]
         translation_card.bgcolor = p["surface"]
         translation_card.border = ft.Border.all(1, p["border"])
-        for btn in (upload_button, clear_button, copy_button, breakdown_button, save_button, rules_button, help_button, theme_button):
+        for btn in (upload_button, batch_button, clear_button, copy_button, breakdown_button, save_button, rules_button, help_button, theme_button):
             btn.icon_color = p["muted"]
-        batch_button.icon_color = p["disabled"] if is_web else p["muted"]
         mode_toggle_button.icon_color = p["primary"]
         speak_button.icon_color = p["muted"] if tts_enabled else p["disabled"]
         theme_button.icon = ft.Icons.LIGHT_MODE if state["is_dark"] else ft.Icons.DARK_MODE
@@ -853,32 +839,8 @@ def main(page: ft.Page):
         spacing=4,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
-    layout_items = [header]
-    if is_web:
-        layout_items.append(
-            ft.Container(
-                bgcolor="#FFF8E1" if not state["is_dark"] else "#332B00",
-                border=ft.Border.all(1, "#F59E0B"),
-                border_radius=8,
-                padding=ft.Padding.symmetric(horizontal=12, vertical=8),
-                content=ft.Row(
-                    [
-                        ft.Icon(ft.Icons.INFO_OUTLINE, size=18, color="#D97706"),
-                        ft.Text(
-                            "网页版提示：请勿使用 TTS 语音朗读/音频导出、PDF/DOCX 导入导出与本地批量目录翻译；分词采用轻量词典最长匹配，历史与设置仅在当前会话有效。",
-                            size=12,
-                            color="#92400E" if not state["is_dark"] else "#FCD34D",
-                            expand=True,
-                        ),
-                    ],
-                    spacing=8,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
-            )
-        )
-    layout_items.extend([translation_card, ft.Container(height=6), history_panel.header, history_panel.container])
     root_layout = ft.Column(
-        layout_items,
+        [header, translation_card, ft.Container(height=6), history_panel.header, history_panel.container],
         spacing=10 if is_mobile else 12,
         width=None if is_mobile else 1020,
         expand=True,

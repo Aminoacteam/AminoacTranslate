@@ -672,38 +672,5 @@ class TestSettingsPersistence(unittest.TestCase):
             self.assertEqual(loaded["mode"], "to_aminoac")
 
 
-class TestWebFallbackWithoutJieba(unittest.TestCase):
-    def test_translate_and_breakdown_without_jieba(self):
-        import core.translate as tr
-
-        orig_jieba = tr.jieba
-        try:
-            tr.jieba = None
-            custom = {"阿米诺斯": "Aminoac", "你好": "Oahin"}
-            # 最长匹配词典 + 成对括号翻转 + 标点智能拼接
-            out = detect_and_translate(
-                "（你好）阿米诺斯！", TONE_STYLES[2], custom_dict=custom
-            )
-            self.assertEqual(out, "Aminoac （Oahin）！")
-            rows = translate_breakdown("你好阿米诺斯！", TONE_STYLES[2], custom_dict=custom)
-            self.assertEqual([(r["word"], r["source"]) for r in rows], [
-                ("你好", "dict"),
-                ("阿米诺斯", "dict"),
-                ("！", "punct"),
-            ])
-            # 无词典命中时按单字/ASCII 切分，不依赖 jieba
-            out_ascii = detect_and_translate(
-                "世界 AI", TONE_STYLES[2], custom_dict={}, options={"keep_ascii": True}
-            )
-            self.assertEqual(out_ascii, "AI eij ihs")
-            # save_custom_dict 在无 jieba 环境下不报错
-            with tempfile.TemporaryDirectory() as td:
-                dp = os.path.join(td, "custom_dict.json")
-                save_custom_dict({"测试词": "Test"}, file_path=dp)
-                self.assertEqual(reload_custom_dict(file_path=dp), {"测试词": "Test"})
-        finally:
-            tr.jieba = orig_jieba
-
-
 if __name__ == "__main__":
     unittest.main()
