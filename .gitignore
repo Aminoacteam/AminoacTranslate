@@ -17,6 +17,11 @@ Aminoac/outputtest/
 *.wav
 *.log
 
+# Packaging artifacts
+build/
+dist/
+*.spec
+
 # IDE / OS
 .DS_Store
 Thumbs.db

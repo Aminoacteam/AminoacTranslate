@@ -1,9 +1,13 @@
 import json
 import os
+import sys
 from datetime import datetime
 
-# Use project root relative path for output
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 打包为可执行文件时将历史记录写入 exe 同级目录，源码运行时写入项目根目录
+if getattr(sys, "frozen", False):
+    PROJECT_ROOT = os.path.dirname(os.path.abspath(sys.executable))
+else:
+    PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORY_DIR = os.path.join(PROJECT_ROOT, "output")
 HISTORY_FILE = os.path.join(HISTORY_DIR, "translation_history.json")
 

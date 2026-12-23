@@ -1,0 +1,113 @@
+"""AminoacTranslate 核心模块单元测试（兼容 unittest 与 pytest）。"""
+import os
+import sys
+import tempfile
+import unittest
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+import core.history as history_mod
+from core.file_io import process_file
+from core.history import HistoryRecord, load_history, save_history
+from core.translate import (
+    TONE_STYLES,
+    detect_and_translate,
+    reverse_pinyin_translation,
+    split_long_text,
+    translate_with_punctuation,
+)
+
+
+class TestTranslate(unittest.TestCase):
+    def test_empty_input(self):
+        for style in TONE_STYLES:
+            self.assertEqual(detect_and_translate("", style), "")
+            self.assertEqual(detect_and_translate("   \n  ", style), "")
+
+    def test_basic_styles(self):
+        self.assertEqual(detect_and_translate("你好世界", TONE_STYLES[0]), "Èijìhs oǎhǐn")
+        self.assertEqual(detect_and_translate("你好世界", TONE_STYLES[1]), "4eij4ihs o3ah3in")
+        self.assertEqual(detect_and_translate("你好世界", TONE_STYLES[2]), "Eijihs oahin")
+
+    def test_comma_and_no_terminal_punctuation(self):
+        self.assertEqual(detect_and_translate("你好,世界", TONE_STYLES[2]), "Eijihs, oahin")
+        self.assertTrue(detect_and_translate("今天天气不错，我们走吧", TONE_STYLES[2]))
+
+    def test_multi_sentence_and_paragraphs(self):
+        out = translate_with_punctuation("你好，世界。今天很好！", TONE_STYLES[2])
+        self.assertIn("！", out)
+        self.assertIn("。", out)
+
+        para_out = detect_and_translate("你好世界\n今天很好", TONE_STYLES[2])
+        self.assertEqual(len(para_out.splitlines()), 2)
+
+    def test_custom_dict_default_and_override(self):
+        self.assertEqual(detect_and_translate("4", TONE_STYLES[2]), "Hello")
+        self.assertEqual(detect_and_translate("4 3", TONE_STYLES[2]), "World Hello")
+        self.assertEqual(
+            reverse_pinyin_translation("自定义词", TONE_STYLES[2], custom_dict={"自定义词": "Custom"}),
+            "Custom",
+        )
+
+    def test_split_long_text_no_empty_segments(self):
+        text = "这是一段没有标点但是非常非常非常非常非常非常非常非常非常非常长的句子"
+        segments = split_long_text(text, max_length=10)
+        self.assertTrue(segments)
+        self.assertNotIn("", segments)
+        self.assertEqual("".join(segments), text)
+        self.assertTrue(all(len(s) <= 10 for s in segments))
+
+
+class TestFileIO(unittest.TestCase):
+    def test_process_utf8_and_gb18030_txt(self):
+        with tempfile.TemporaryDirectory() as td:
+            utf8_path = os.path.join(td, "utf8.txt")
+            gb_path = os.path.join(td, "gb18030.txt")
+            with open(utf8_path, "w", encoding="utf-8") as f:
+                f.write("你好，世界。\n4 3\n")
+            with open(gb_path, "w", encoding="gb18030") as f:
+                f.write("阿弥诺斯语测试。\n")
+
+            self.assertEqual(process_file(utf8_path, TONE_STYLES[2]), ["Eijihs， oahin。", "World Hello"])
+            self.assertEqual(process_file(gb_path, TONE_STYLES[2]), ["Ihsec uy isoun ima。"])
+
+
+class TestHistory(unittest.TestCase):
+    def test_save_and_load_preserves_timestamp_and_full_text(self):
+        orig_dir, orig_file = history_mod.HISTORY_DIR, history_mod.HISTORY_FILE
+        with tempfile.TemporaryDirectory() as td:
+            history_mod.HISTORY_DIR = td
+            history_mod.HISTORY_FILE = os.path.join(td, "translation_history.json")
+            try:
+                long_text = "这是一段超过三十个字符的非常非常非常非常非常非常长的历史记录文本"
+                rec = HistoryRecord(long_text, "输出内容", TONE_STYLES[0], timestamp="2025-01-02 03:04:05")
+                save_history([rec])
+
+                loaded = load_history()
+                self.assertEqual(len(loaded), 1)
+                self.assertEqual(loaded[0].timestamp, "2025-01-02 03:04:05")
+                self.assertEqual(loaded[0].input, long_text)
+                self.assertEqual(loaded[0].output, "输出内容")
+                self.assertEqual(loaded[0].style, "古韵")
+            finally:
+                history_mod.HISTORY_DIR = orig_dir
+                history_mod.HISTORY_FILE = orig_file
+
+    def test_load_corrupted_json_returns_empty(self):
+        orig_dir, orig_file = history_mod.HISTORY_DIR, history_mod.HISTORY_FILE
+        with tempfile.TemporaryDirectory() as td:
+            history_mod.HISTORY_DIR = td
+            history_mod.HISTORY_FILE = os.path.join(td, "broken.json")
+            with open(history_mod.HISTORY_FILE, "w", encoding="utf-8") as f:
+                f.write("{invalid json")
+            try:
+                self.assertEqual(load_history(), [])
+            finally:
+                history_mod.HISTORY_DIR = orig_dir
+                history_mod.HISTORY_FILE = orig_file
+
+
+if __name__ == "__main__":
+    unittest.main()

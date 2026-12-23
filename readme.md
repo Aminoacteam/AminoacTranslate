@@ -1,88 +1,89 @@
 # AminoacTranslate（阿弥诺斯语翻译器）
 
-一个基于 Python 与 Tkinter 的轻量级桌面翻译工具，用于将中文文本或文档转换为“阿弥诺斯语”（分词 → 转拼音 → 字符倒序及词序/句序反转），并支持历史记录与倒放语音朗读。
+一个用于将中文文本或文档转换为“阿弥诺斯语”（分词 → 转拼音 → 字符倒序及词序/句序反转）的桌面翻译工具，同时提供 **Flet**（推荐）和 **Tkinter** 两套界面，并支持历史记录与倒放语音朗读。
 
-> 历史版本更新记录已移至 [updated.md](updated.md)。
+> 历史版本更新记录见 [updated.md](updated.md)。
 
 ## ✨ 主要功能
 
-- **多风格拼音翻译**：支持三种输出模式
+- **多风格拼音翻译**：
   - **古韵**（`Style.TONE`）：保留声调符号，如 `nǐ`
   - **音韵**（`Style.TONE2`）：数字标调，如 `ni3`
   - **无声调**（`Style.NORMAL`）：移除声调符号，如 `ni`
-- **多句与段落处理**：支持带标点符号的多句、多段落文本翻译与长句切分
-- **文档翻译**：支持导入 `.pdf`、`.docx`、`.txt` 文件，并将翻译结果导出为 `.txt`
-- **历史记录**：自动保存最近 20 条翻译记录到 `output/translation_history.json`，双击记录可复制输出
-- **倒放朗读**：通过 `pyttsx3` 生成语音并用 `pydub` 倒放（播放时依次尝试 `pydub`、`playsound`、`winsound`）
-- **剪贴板复制**：一键将翻译结果复制到剪贴板
+- **多句、段落与自定义词典**：支持带标点多句/多段落翻译、长句切分，以及 `Aminoac/custom_dict.json` 自定义词典直译
+- **文档翻译**：支持导入 `.pdf`、`.docx`、`.txt`（自动探测 UTF-8 / GB18030 等编码），导出为 `.txt`
+- **历史记录**：自动保存最近 20 条记录到 `output/translation_history.json`，保留原始时间戳与完整文本；Flet 版支持恢复到编辑区、复制译文和清空历史
+- **倒放朗读**：通过 `pyttsx3` 合成语音并用 `pydub` 倒放（依次尝试 `winsound`、`playsound`、`pydub.playback.play`），后台线程安全执行并自动清理临时文件
+- **双端界面**：保留 Tkinter 版（`Aminoac/main.py`）的同时提供基于 Flet 0.85.3 的新版桌面界面（`flet_Main.py`）
 
 ## 📁 项目结构
 
 ```text
 AminoacTranslate/
+├── flet_Main.py              # Flet 0.85.3 桌面入口（推荐）
 ├── Aminoac/
-│   ├── main.py             # 程序入口，组装服务并启动 GUI
-│   ├── check.py            # 依赖检查与自动安装脚本
-│   ├── custom_dict.json    # 自定义词典文件
-│   └── requirements.txt    # 依赖列表
+│   ├── main.py               # Tkinter 桌面入口（保留）
+│   ├── check.py              # 依赖检查与自动安装脚本
+│   ├── custom_dict.json      # 自定义词典文件
+│   └── requirements.txt      # 依赖列表
 ├── core/
-│   ├── translate.py        # 分词、拼音转换、倒序翻译及文档读取逻辑
-│   ├── file_io.py          # 文档读取、分段与批量翻译
-│   ├── history.py          # 历史记录模型与 JSON 持久化
-│   └── audio.py            # TTS 与音频倒放工具模块
+│   ├── translate.py          # 分词、拼音转换、倒序翻译逻辑
+│   ├── file_io.py            # PDF/DOCX/TXT 读取、编码探测与批量翻译
+│   ├── history.py            # 历史记录模型与 JSON 持久化
+│   └── audio.py              # TTS、线程安全 COM 初始化与音频倒放
 ├── gui/
-│   └── main_window.py      # Tkinter 主界面
-├── updated.md              # 更新日志
-├── readme.md               # 项目说明
-└── LICENSE                 # 开源协议
+│   └── main_window.py        # Tkinter 主界面
+├── tests/
+│   └── test_core.py          # 核心模块单元测试（unittest / pytest）
+├── .github/workflows/ci.yml  # 测试与 Windows EXE 打包工作流
+├── updated.md                # 更新日志
+├── readme.md                 # 项目说明
+└── LICENSE                   # 开源协议
 ```
 
 ## 🚀 环境与安装
 
-- **Python**：建议 `3.10`（可用 Anaconda/Conda 创建虚拟环境）
-- **系统依赖**：建议安装 **FFmpeg**（用于音频处理）
+- **Python**：建议 `3.10`（如 Conda 环境 `aminoac_env`）
+- **系统依赖**：建议安装 **FFmpeg**（用于部分音频格式处理）
 - **操作系统**：主要面向 Windows（TTS 依赖 `pywin32` / 中文语音包）
-
-安装依赖：
 
 ```powershell
 # 方式一：通过 requirements.txt 安装
 pip install -r Aminoac/requirements.txt
 
-# 方式二：运行依赖检查脚本（会自动安装缺失模块）
-cd Aminoac
-python check.py
+# 方式二：运行依赖检查脚本
+python Aminoac/check.py
 ```
 
-> 说明：仓库已取消追踪 `Aminoac/Libs/` 目录，新环境请通过上述命令安装依赖。
-
-## 💻 使用方式
-
-在项目根目录或 `Aminoac/` 目录下启动主程序：
+## 💻 启动方式
 
 ```powershell
+# 启动 Flet 新版界面（推荐）
+python flet_Main.py
+
+# 启动 Tkinter 经典界面
 python Aminoac/main.py
 ```
 
-或在 `Aminoac/` 目录下运行：
+## 🧪 运行测试
 
 ```powershell
-cd Aminoac
-python main.py
+python -m unittest discover -s tests -v
 ```
+
+## 📦 打包说明（EXE / APK）
+
+- **Windows EXE**：可打包。
+  - **Flet 版**：使用 `flet pack`（基于 PyInstaller）或 `flet build windows`（基于 Flutter SDK）。
+  - **Tkinter 版**：使用 PyInstaller 打包 `Aminoac/main.py`。
+  - 仓库已内置 `.github/workflows/ci.yml`，可在 GitHub Actions 中手动触发或打 `v*` 标签自动构建 Windows 可执行文件产物。
+- **Android APK**：**仅 Flet 版**可通过 `flet build apk` 打包，但需先完成移动端依赖拆分与适配（如排除 Windows 专用的 `pywin32` / `pyttsx3` / `winsound`，将音频与文档原生库替换为 Android 兼容方案）。
 
 ## 📝 注意事项
 
-- 项目测试尚不充分，如遇到 bug 欢迎反馈。
-- 若语音合成或文件读写出现权限问题，可尝试使用管理员权限启动。
-- 当前默认朗读功能依赖系统已安装的中文 TTS 语音引擎。
-
-## 🗺️ 待实现 / 规划中
-
-- 完善并整合 Flet 界面（相关实验代码位于 `fetch-merge-flet` 分支）
-- 完善 PDF 翻译导出测试
-- 修复标点切分、自定义词典默认生效及历史时间戳持久化等已知问题
-- 支持更多语种与字幕格式翻译
+- 项目仍在持续完善中，如遇到 bug 欢迎反馈。
+- 若语音合成或文件读写遇到权限问题，可尝试以管理员权限启动。
+- 倒放朗读依赖系统已安装的中文 TTS 语音引擎。
 
 ## 📄 许可证
 
