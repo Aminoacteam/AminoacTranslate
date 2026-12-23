@@ -1,6 +1,6 @@
 [project]
 name = "aminoactranslate"
-version = "2.3.4"
+version = "2.4.0"
 description = "阿米诺斯语翻译器（Flet 跨平台版核心依赖，移动端不含 Windows 专属库）"
 requires-python = ">=3.10"
 dependencies = [
