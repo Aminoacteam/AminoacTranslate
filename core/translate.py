@@ -1,12 +1,10 @@
+import json
 import os
 import re
-import jieba
-import json
 import unicodedata
-from pypinyin import pinyin, Style
-import pdfplumber
-import docx
-from docx import Document
+
+import jieba
+from pypinyin import Style, pinyin
 
 # Determine project root (AminoacTranslate)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,171 +20,203 @@ class ToneStyle:
 TONE_STYLES = [
     ToneStyle("古韵", Style.TONE, "保留声调符号，如 nǐ"),
     ToneStyle("音韵", Style.TONE2, "用数字表示声调，如 ni3"),
-    ToneStyle("无声调", Style.NORMAL, "移除所有声调符号，如 ni")
+    ToneStyle("无声调", Style.NORMAL, "移除所有声调符号，如 ni"),
 ]
 
 
-def clean_pinyin(pinyin_str, style):
-    if style.pypinyin_style == Style.NORMAL:
-        cleaned = []
-        for char in pinyin_str:
-            if char == ' ':
-                cleaned.append(char)
-                continue
-            normalized = unicodedata.normalize('NFD', char)
-            for c in normalized:
-                if not unicodedata.combining(c):
-                    cleaned.append(c)
-        return ''.join(cleaned).lower().replace("ü", "v")
-    elif style.pypinyin_style == Style.TONE2:
-        return re.sub(r'([a-zü]+)([1-4])', r'\1\2 ', pinyin_str.lower()).strip().replace("ü", "v")
-    else:
-        return pinyin_str.replace("ü", "v")
-
-
-def reverse_pinyin_translation(chinese_text, tone_style, custom_dict=None):
-    if custom_dict is None:
-        custom_dict = {}
-    if chinese_text in custom_dict:
-        return custom_dict[chinese_text]
-
-    words = jieba.cut(chinese_text, cut_all=False)
-    pinyin_parts = []
-    for word in words:
-        if word in custom_dict:
-            pinyin_parts.append(custom_dict[word])
-        else:
-            chars_pinyin = pinyin(word, style=tone_style.pypinyin_style)
-            combined = ''.join([syllable[0] for syllable in chars_pinyin])
-            pinyin_parts.append(combined)
-    pinyin_str = ' '.join(pinyin_parts)
-    processed = clean_pinyin(pinyin_str, tone_style)
-    rev_parts = [seg[::-1] for seg in processed.split()[::-1]]
-    out = ' '.join(rev_parts)
-    return out[0].upper() + out[1:] if out else ""
-
-
-def translate_with_punctuation(text: str, tone_style, custom_dict=None) -> str:
-    if custom_dict is None:
-        custom_dict = {}
-    pattern = re.compile(r'([^。！？!?]*[。！？!?])')
-    matches = pattern.findall(text)
-    sentences = [match.strip() for match in matches if match.strip()]
-    processed_sentences = []
-    for sentence in sentences:
-        content = sentence[:-1]
-        delimiter = sentence[-1]
-        words = list(jieba.cut(content))
-        reversed_words = []
-        for word in words:
-            if word in custom_dict:
-                py_str = custom_dict[word]
-            else:
-                pys = pinyin(word, style=tone_style.pypinyin_style)
-                py_str = ''.join([p[0] for p in pys])
-            cleaned = clean_pinyin(py_str, tone_style)
-            reversed_word = cleaned[::-1]
-            reversed_words.append(reversed_word)
-        reversed_sentence = ''.join(
-            word if re.match(r'[，。！？!?.,\s]', word) else f' {word}'
-            for word in reversed_words[::-1]
-        ).strip()
-        processed_sentences.append(reversed_sentence + delimiter)
-    processed_sentences = processed_sentences[::-1]
-    result = ' '.join(processed_sentences).strip()
-    if result:
-        result_chars = list(result)
-        capitalize_next = True
-        for i, c in enumerate(result_chars):
-            if c.isalpha() and capitalize_next:
-                result_chars[i] = c.upper()
-                capitalize_next = False
-            elif c in ['。', '.', '！', '？']:
-                capitalize_next = True
-        result = ''.join(result_chars)
-    return result
-
-
-def translate_paragraphs(text: str, tone_style, custom_dict=None) -> str:
-    paragraphs = text.split('\n')
-    translated_paragraphs = []
-    for paragraph in paragraphs:
-        if paragraph.strip():
-            translated_paragraph = translate_with_punctuation(paragraph.strip(), tone_style, custom_dict)
-            translated_paragraphs.append(translated_paragraph)
-    return '\n'.join(translated_paragraphs)
-
-
-def detect_and_translate(text: str, tone_style, custom_dict=None) -> str:
-    if '\n' in text.strip():
-        return translate_paragraphs(text, tone_style, custom_dict)
-    if re.search(r'[。！？!?.,]', text):
-        return translate_with_punctuation(text, tone_style, custom_dict)
-    return reverse_pinyin_translation(text, tone_style, custom_dict)
-
-
-def translate_docx(input_path: str, output_path: str, tone_style, custom_dict=None):
-    doc = Document(input_path)
-    with open(output_path, 'w', encoding='utf-8') as f:
-        for para in doc.paragraphs:
-            if not para.text.strip():
-                f.write('\n')
-            else:
-                translated = translate_with_punctuation(para.text, tone_style, custom_dict)
-                f.write(translated + '\n')
-
-
-def read_pdf(file_path):
-    content = []
-    with pdfplumber.open(file_path) as pdf:
-        for page in pdf.pages:
-            text = page.extract_text()
-            if text:
-                content.extend(text.split('\n'))
-    return [line.strip() for line in content if line.strip()]
-
-
-def read_word(file_path):
-    content = []
-    doc = docx.Document(file_path)
-    for paragraph in doc.paragraphs:
-        if paragraph.text.strip():
-            content.append(paragraph.text.strip())
-    return content
-
-
 def load_custom_dict(file_path=None):
+    """加载自定义翻译字典并更新 jieba 词典。"""
     if file_path is None:
-        file_path = os.path.join(PROJECT_ROOT, 'Aminoac', 'custom_dict.json')
+        candidates = [
+            os.path.join(PROJECT_ROOT, "Aminoac", "custom_dict.json"),
+            os.path.join(PROJECT_ROOT, "custom_dict.json"),
+        ]
+        file_path = next((p for p in candidates if os.path.exists(p)), candidates[0])
+
     try:
         if os.path.exists(file_path):
-            with open(file_path, 'r', encoding='utf-8') as f:
-                custom_dict = json.load(f)
-                for word in custom_dict.keys():
+            with open(file_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                return {}
+            for word in data.keys():
+                if isinstance(word, str) and word.strip():
                     jieba.add_word(word)
-                return custom_dict
-        else:
-            return {}
+            return data
+        return {}
     except Exception:
         return {}
 
 
 CUSTOM_TRANSLATION_DICT = load_custom_dict()
 
+_PUNCT_ONLY_RE = re.compile(r"^[\s，,。\.！!？?；;：:、（）()\[\]【】“”\"'‘’—…·\-]+$")
+_SENTENCE_SPLIT_RE = re.compile(r"[^。！？!?\n]+(?:[。！？!?]+|$)")
+_SENTENCE_TAIL_RE = re.compile(r"^(.*?)([。！？!?]*)$")
 
-def split_long_text(text, max_length=50):
-    sentences = re.split(r'(。|！|\!|\.|？|\?)', text)
+
+def clean_pinyin(pinyin_str: str, style: ToneStyle) -> str:
+    """按拼音风格标准化拼音文本。"""
+    if style.pypinyin_style == Style.NORMAL:
+        cleaned = []
+        for char in pinyin_str:
+            if char == " ":
+                cleaned.append(char)
+                continue
+            normalized = unicodedata.normalize("NFD", char)
+            for c in normalized:
+                if not unicodedata.combining(c):
+                    cleaned.append(c)
+        return "".join(cleaned).lower().replace("ü", "v")
+    if style.pypinyin_style == Style.TONE2:
+        return re.sub(r"\s+", " ", pinyin_str.lower()).strip().replace("ü", "v")
+    return pinyin_str.replace("ü", "v")
+
+
+def _translate_token(word: str, tone_style: ToneStyle, custom_dict: dict) -> str:
+    """翻译单个分词：自定义词典直接命中返回，标点原样保留，其余转拼音并倒序。"""
+    if word in custom_dict:
+        return str(custom_dict[word])
+    if _PUNCT_ONLY_RE.match(word):
+        return word
+    pys = pinyin(word, style=tone_style.pypinyin_style)
+    py_str = "".join(p[0] for p in pys)
+    cleaned = clean_pinyin(py_str, tone_style)
+    return cleaned[::-1]
+
+
+def _capitalize_sentences(text: str) -> str:
+    if not text:
+        return ""
+    chars = list(text)
+    capitalize_next = True
+    for i, c in enumerate(chars):
+        if c.isalpha() and capitalize_next:
+            chars[i] = c.upper()
+            capitalize_next = False
+        elif c in ("。", ".", "！", "!", "？", "?"):
+            capitalize_next = True
+    return "".join(chars)
+
+
+def reverse_pinyin_translation(chinese_text: str, tone_style: ToneStyle, custom_dict=None) -> str:
+    if not chinese_text:
+        return ""
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    if chinese_text in active_dict:
+        return str(active_dict[chinese_text])
+
+    words = [w for w in jieba.cut(chinese_text, cut_all=False) if w.strip()]
+    translated_parts = [_translate_token(word, tone_style, active_dict) for word in words]
+    out = " ".join(translated_parts[::-1]).strip()
+    return out[0].upper() + out[1:] if out else ""
+
+
+def translate_with_punctuation(text: str, tone_style: ToneStyle, custom_dict=None) -> str:
+    if not text or not text.strip():
+        return ""
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+
+    matches = _SENTENCE_SPLIT_RE.findall(text)
+    sentences = [match.strip() for match in matches if match.strip()]
+    if not sentences:
+        return reverse_pinyin_translation(text.strip(), tone_style, active_dict)
+
+    processed_sentences = []
+    for sentence in sentences:
+        tail_match = _SENTENCE_TAIL_RE.match(sentence)
+        if tail_match:
+            content, delimiter = tail_match.group(1), tail_match.group(2)
+        else:
+            content, delimiter = sentence, ""
+
+        words = [w for w in jieba.cut(content) if w != ""]
+        reversed_tokens = [
+            _translate_token(word, tone_style, active_dict)
+            for word in words[::-1]
+            if not word.isspace()
+        ]
+        # 避免标点前出现多余空格
+        parts = []
+        for tok in reversed_tokens:
+            if not parts:
+                parts.append(tok)
+            elif _PUNCT_ONLY_RE.match(tok):
+                parts.append(tok)
+            else:
+                parts.append(" " + tok)
+        reversed_sentence = "".join(parts).strip()
+        processed_sentences.append(reversed_sentence + delimiter)
+
+    processed_sentences.reverse()
+    result = " ".join(s for s in processed_sentences if s).strip()
+    return _capitalize_sentences(result)
+
+
+def translate_paragraphs(text: str, tone_style: ToneStyle, custom_dict=None) -> str:
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    paragraphs = text.split("\n")
+    translated_paragraphs = []
+    for paragraph in paragraphs:
+        stripped = paragraph.strip()
+        if stripped:
+            translated_paragraphs.append(
+                translate_with_punctuation(stripped, tone_style, active_dict)
+            )
+    return "\n".join(translated_paragraphs)
+
+
+def detect_and_translate(text: str, tone_style: ToneStyle, custom_dict=None) -> str:
+    if not text or not text.strip():
+        return ""
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    if "\n" in text.strip():
+        return translate_paragraphs(text, tone_style, active_dict)
+    if re.search(r"[。！？!?.,，]", text):
+        return translate_with_punctuation(text, tone_style, active_dict)
+    return reverse_pinyin_translation(text.strip(), tone_style, active_dict)
+
+
+def split_long_text(text: str, max_length: int = 50):
+    """将长文本按标点符号或固定长度分段，避免生成空片段。"""
+    if not text:
+        return []
+    tokens = re.split(r"(。|！|!|？|\?)", text)
     segments = []
     current_segment = ""
-    for sentence in sentences:
-        if len(current_segment) + len(sentence) <= max_length:
-            current_segment += sentence
+    for token in tokens:
+        if not token:
+            continue
+        if len(current_segment) + len(token) <= max_length:
+            current_segment += token
         else:
-            segments.append(current_segment)
-            current_segment = sentence
+            if current_segment:
+                segments.append(current_segment)
+            if len(token) > max_length:
+                for i in range(0, len(token), max_length):
+                    segments.append(token[i : i + max_length])
+                current_segment = ""
+            else:
+                current_segment = token
     if current_segment:
         segments.append(current_segment)
-    if not segments:
-        for i in range(0, len(text), max_length):
-            segments.append(text[i:i + max_length])
     return segments
+
+
+# 兼容旧引用：文档读取相关函数转发自 core.file_io（延迟导入避免循环依赖）
+def read_pdf(file_path):
+    from .file_io import read_pdf as _read_pdf
+
+    return _read_pdf(file_path)
+
+
+def read_word(file_path):
+    from .file_io import read_word as _read_word
+
+    return _read_word(file_path)
+
+
+def translate_docx(input_path: str, output_path: str, tone_style: ToneStyle, custom_dict=None):
+    from .file_io import translate_docx as _translate_docx
+
+    return _translate_docx(input_path, output_path, tone_style, custom_dict)
