@@ -146,6 +146,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          REPO="${GITHUB_REPOSITORY}"
           TAG="${GITHUB_REF_NAME}"
           mapfile -t ASSETS < <(find release-assets -type f | sort)
           if [ "${#ASSETS[@]}" -eq 0 ]; then
@@ -154,8 +155,8 @@ jobs:
           fi
           echo "Uploading assets for ${TAG}:"
           printf '  - %s\n' "${ASSETS[@]}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" --clobber "${ASSETS[@]}"
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$REPO" --clobber "${ASSETS[@]}"
           else
-            gh release create "$TAG" --title "$TAG" --generate-notes "${ASSETS[@]}"
+            gh release create "$TAG" --repo "$REPO" --title "$TAG" --generate-notes "${ASSETS[@]}"
           fi
