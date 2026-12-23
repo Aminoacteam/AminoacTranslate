@@ -22,14 +22,19 @@ from core.file_io import (
     translate_docx_to_docx,
 )
 from core.history import HistoryRecord, export_history, load_history, save_history
+from core.settings import load_settings, save_settings
 from core.subtitle import is_subtitle_file, translate_srt, translate_vtt
 from core.translate import (
     TONE_STYLES,
     detect_and_translate,
+    export_custom_dict,
+    import_custom_dict,
     reload_custom_dict,
+    reverse_aminoac_to_pinyin,
     reverse_pinyin_translation,
     save_custom_dict,
     split_long_text,
+    translate_breakdown,
     translate_with_punctuation,
 )
 
@@ -370,6 +375,87 @@ class TestCustomDictPersistence(unittest.TestCase):
                 detect_and_translate("测试词", TONE_STYLES[2], custom_dict=loaded),
                 "TestOut",
             )
+
+    def test_export_and_import_custom_dict_json_and_csv(self):
+        with tempfile.TemporaryDirectory() as td:
+            json_path = os.path.join(td, "dict.json")
+            csv_path = os.path.join(td, "dict.csv")
+            target_path = os.path.join(td, "target.json")
+
+            export_custom_dict(json_path, custom_dict={"甲": "Alpha", "乙": "Beta"})
+            export_custom_dict(csv_path, custom_dict={"丙": "Gamma"})
+
+            replaced = import_custom_dict(json_path, merge=False, target_path=target_path)
+            self.assertEqual(replaced, {"甲": "Alpha", "乙": "Beta"})
+
+            merged = import_custom_dict(csv_path, merge=True, target_path=target_path)
+            self.assertEqual(merged, {"甲": "Alpha", "乙": "Beta", "丙": "Gamma"})
+
+
+class TestReverseAndBreakdown(unittest.TestCase):
+    def test_reverse_aminoac_to_pinyin_and_dict(self):
+        aminoac = detect_and_translate("你好，世界。", TONE_STYLES[2], custom_dict={})
+        restored = reverse_aminoac_to_pinyin(aminoac, TONE_STYLES[2], custom_dict={})
+        self.assertEqual(restored, "nihao， shijie。")
+
+        aminoac_dict = detect_and_translate("4 3", TONE_STYLES[2], custom_dict={"4": "Hello", "3": "World"})
+        restored_dict = reverse_aminoac_to_pinyin(
+            aminoac_dict, TONE_STYLES[2], custom_dict={"4": "Hello", "3": "World"}
+        )
+        self.assertEqual(restored_dict, "4 3")
+
+    def test_translate_breakdown_sources(self):
+        rows = translate_breakdown(
+            "4，你好 Python",
+            TONE_STYLES[2],
+            custom_dict={"4": "Hello"},
+            options={"keep_ascii": True},
+        )
+        by_word = {r["word"]: r for r in rows}
+        self.assertEqual(by_word["4"]["source"], "dict")
+        self.assertEqual(by_word["4"]["result"], "Hello")
+        self.assertEqual(by_word["，"]["source"], "punct")
+        self.assertEqual(by_word["Python"]["source"], "ascii")
+        self.assertEqual(by_word["你好"]["source"], "pinyin")
+        self.assertEqual(by_word["你好"]["result"], "oahin")
+
+
+class TestSettingsPersistence(unittest.TestCase):
+    def test_save_and_load_settings_with_bounds(self):
+        with tempfile.TemporaryDirectory() as td:
+            sp = os.path.join(td, "settings.json")
+            save_settings(
+                {
+                    "tone_style": "音韵",
+                    "theme_mode": "dark",
+                    "mode": "to_pinyin",
+                    "max_history": 9999,
+                    "options": {"keep_ascii": True, "auto_capitalize": False},
+                    "tts_voice_id": "voice-1",
+                    "tts_rate": 50,
+                    "tts_reverse": False,
+                },
+                path=sp,
+            )
+            loaded = load_settings(path=sp)
+            self.assertEqual(loaded["tone_style"], "音韵")
+            self.assertEqual(loaded["theme_mode"], "dark")
+            self.assertEqual(loaded["mode"], "to_pinyin")
+            self.assertEqual(loaded["max_history"], 500)
+            self.assertEqual(loaded["tts_rate"], 100)
+            self.assertFalse(loaded["tts_reverse"])
+            self.assertTrue(loaded["options"]["keep_ascii"])
+            self.assertFalse(loaded["options"]["auto_capitalize"])
+            self.assertTrue(loaded["options"]["reverse_word_order"])
+
+    def test_load_corrupted_settings_falls_back(self):
+        with tempfile.TemporaryDirectory() as td:
+            sp = os.path.join(td, "broken.json")
+            with open(sp, "w", encoding="utf-8") as f:
+                f.write("{broken")
+            loaded = load_settings(path=sp)
+            self.assertEqual(loaded["theme_mode"], "light")
+            self.assertEqual(loaded["mode"], "to_aminoac")
 
 
 if __name__ == "__main__":

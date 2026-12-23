@@ -14,6 +14,7 @@
 - 升级 `translate_docx_to_docx()`：翻译 `.docx` 正文段落与表格单元格（含合并单元格去重），并尽量保留首 run 字体/加粗/字号/颜色样式；Flet 单文件导入 `.docx` 后导出优先走原格式保留路径
 - 新增多文件批量翻译（`batch_translate_files()` 与 Flet 批量按钮），支持实时进度、同名防覆盖、结果汇总弹窗与历史记录
 - 完成真实多页中文 PDF 样本（`tests/fixtures/sample_zh.pdf`）端到端提取与翻译实测并纳入单元测试
+- 新增逆向还原模式（`⇄` 阿弥诺斯语 → 拼音/词典反查）、逐词对照弹窗（支持一键加入词典）、用户偏好持久化（`core/settings.py`，含历史保留上限设置）及自定义词典 JSON/CSV 合并/覆盖导入导出
 
 ## 更新日志 （2026-12-23）
 - 合并 Flet 分支（`fetch-merge-flet`）至 `main`，保留 Tkinter 客户端作为备选入口

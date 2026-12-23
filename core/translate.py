@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import re
@@ -105,6 +106,54 @@ def reload_custom_dict(file_path=None) -> dict:
         CUSTOM_TRANSLATION_DICT.update(fresh)
         return CUSTOM_TRANSLATION_DICT
     return fresh
+
+
+def export_custom_dict(output_path: str, custom_dict: dict = None) -> str:
+    """导出自定义词典为 JSON 或 CSV（UTF-8-SIG 兼容 Excel）。"""
+    active = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    ext = os.path.splitext(output_path)[1].lower()
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    if ext == ".csv":
+        with open(output_path, "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(["关键词", "译文"])
+            for k, v in active.items():
+                writer.writerow([k, v])
+    else:
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(active, f, ensure_ascii=False, indent=4)
+    return output_path
+
+
+def import_custom_dict(file_path: str, merge: bool = True, target_path=None) -> dict:
+    """从 JSON 或 CSV 导入自定义词典（支持合并或覆盖），返回最终词典。"""
+    ext = os.path.splitext(file_path)[1].lower()
+    incoming = {}
+    if ext == ".csv":
+        with open(file_path, "r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.reader(f)
+            for row_idx, row in enumerate(reader):
+                if len(row) < 2:
+                    continue
+                key, val = row[0].strip(), row[1].strip()
+                if not key:
+                    continue
+                if row_idx == 0 and key.lower() in ("关键词", "key", "word", "source"):
+                    continue
+                incoming[key] = val
+    else:
+        with open(file_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            raise ValueError("词典 JSON 必须是键值对对象")
+        incoming = {str(k).strip(): str(v).strip() for k, v in data.items() if str(k).strip()}
+
+    base = dict(CUSTOM_TRANSLATION_DICT) if (merge and target_path is None) else (
+        load_custom_dict(target_path) if merge else {}
+    )
+    base.update(incoming)
+    save_custom_dict(base, file_path=target_path)
+    return base
 
 DEFAULT_TRANSLATION_OPTIONS = {
     "reverse_word_order": True,
@@ -269,6 +318,105 @@ def detect_and_translate(
     if re.search(r"[。！？!?.,，]", text):
         return translate_with_punctuation(text, tone_style, active_dict, options=opts)
     return reverse_pinyin_translation(text.strip(), tone_style, active_dict, options=opts)
+
+
+_REVERSE_TOKEN_RE = re.compile(
+    r"[，,。\.！!？?；;：:、（）()\[\]【】“”\"'‘’—…·]+|[^\s，,。\.！!？?；;：:、（）()\[\]【】“”\"'‘’—…·]+"
+)
+
+
+def translate_breakdown(
+    text: str, tone_style: ToneStyle, custom_dict=None, options=None
+):
+    """生成逐词对照表：原文分词、拼音、转换结果与来源标记。"""
+    if not text or not text.strip():
+        return []
+    opts = _normalize_options(options)
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+
+    rows = []
+    for word in jieba.cut(text.strip()):
+        if not word or word.isspace():
+            continue
+        if word in active_dict:
+            rows.append(
+                {
+                    "word": word,
+                    "pinyin": "-",
+                    "result": str(active_dict[word]),
+                    "source": "dict",
+                }
+            )
+        elif _PUNCT_ONLY_RE.match(word):
+            rows.append({"word": word, "pinyin": "-", "result": word, "source": "punct"})
+        elif opts["keep_ascii"] and _ASCII_ONLY_RE.match(word):
+            rows.append({"word": word, "pinyin": "-", "result": word, "source": "ascii"})
+        else:
+            pys = pinyin(word, style=tone_style.pypinyin_style)
+            py_str = clean_pinyin("".join(p[0] for p in pys), tone_style)
+            rows.append(
+                {
+                    "word": word,
+                    "pinyin": py_str,
+                    "result": py_str[::-1],
+                    "source": "pinyin",
+                }
+            )
+    return rows
+
+
+def reverse_aminoac_to_pinyin(
+    text: str, tone_style: ToneStyle = None, custom_dict=None, options=None
+) -> str:
+    """将阿弥诺斯语逆向还原为正常词序/句序的拼音，命中自定义词典时反查原文。"""
+    if not text or not text.strip():
+        return ""
+    opts = _normalize_options(options)
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    inverse_dict = {
+        str(val).strip().lower(): str(key)
+        for key, val in active_dict.items()
+        if str(val).strip()
+    }
+
+    def _restore_line(line: str) -> str:
+        matches = _SENTENCE_SPLIT_RE.findall(line)
+        sentences = [m.strip() for m in matches if m.strip()]
+        if not sentences:
+            return ""
+        restored_sentences = []
+        for sentence in sentences:
+            tail_match = _SENTENCE_TAIL_RE.match(sentence)
+            content, delimiter = (
+                (tail_match.group(1), tail_match.group(2)) if tail_match else (sentence, "")
+            )
+            tokens = _REVERSE_TOKEN_RE.findall(content)
+            ordered = tokens[::-1] if opts["reverse_word_order"] else tokens
+            out_parts = []
+            for tok in ordered:
+                low = tok.lower()
+                if _PUNCT_ONLY_RE.match(tok):
+                    restored = tok
+                elif low in inverse_dict:
+                    restored = inverse_dict[low]
+                elif opts["keep_ascii"] and _ASCII_ONLY_RE.match(tok):
+                    restored = tok
+                else:
+                    restored = low[::-1]
+
+                if not out_parts or _PUNCT_ONLY_RE.match(restored):
+                    out_parts.append(restored)
+                else:
+                    out_parts.append(" " + restored)
+            restored_sentences.append("".join(out_parts).strip() + delimiter)
+
+        if opts["reverse_sentence_order"]:
+            restored_sentences.reverse()
+        return " ".join(s for s in restored_sentences if s).strip()
+
+    if "\n" in text.strip():
+        return "\n".join(_restore_line(p.strip()) for p in text.splitlines() if p.strip())
+    return _restore_line(text.strip())
 
 
 def split_long_text(text: str, max_length: int = 50):
