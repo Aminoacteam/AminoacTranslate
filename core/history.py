@@ -3,12 +3,19 @@ import os
 import sys
 from datetime import datetime
 
-# 打包为可执行文件时将历史记录写入 exe 同级目录，源码运行时写入项目根目录
-if getattr(sys, "frozen", False):
-    PROJECT_ROOT = os.path.dirname(os.path.abspath(sys.executable))
-else:
-    PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HISTORY_DIR = os.path.join(PROJECT_ROOT, "output")
+
+def _resolve_history_dir() -> str:
+    """解析历史记录目录：移动端使用 Flet 应用数据目录，打包 EXE 使用 exe 同级目录，源码使用项目根目录。"""
+    app_storage = os.environ.get("FLET_APP_STORAGE_DATA")
+    if app_storage:
+        return app_storage
+    if getattr(sys, "frozen", False):
+        return os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "output")
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(project_root, "output")
+
+
+HISTORY_DIR = _resolve_history_dir()
 HISTORY_FILE = os.path.join(HISTORY_DIR, "translation_history.json")
 
 

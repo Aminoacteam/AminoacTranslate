@@ -1,9 +1,6 @@
 """File IO utilities for reading documents and preparing text for translation."""
+import importlib.util
 import os
-
-import docx
-import pdfplumber
-from docx import Document
 
 from .translate import (
     CUSTOM_TRANSLATION_DICT,
@@ -13,7 +10,13 @@ from .translate import (
     translate_with_punctuation,
 )
 
+PDF_SUPPORT = importlib.util.find_spec("pdfplumber") is not None
+DOCX_SUPPORT = importlib.util.find_spec("docx") is not None
+
 __all__ = [
+    "PDF_SUPPORT",
+    "DOCX_SUPPORT",
+    "supported_extensions",
     "read_pdf",
     "read_word",
     "read_text",
@@ -23,8 +26,23 @@ __all__ = [
 ]
 
 
+def supported_extensions():
+    """返回当前环境支持导入翻译的文件扩展名（不含点号）。"""
+    exts = ["txt"]
+    if DOCX_SUPPORT:
+        exts.insert(0, "docx")
+    if PDF_SUPPORT:
+        exts.insert(0, "pdf")
+    return exts
+
+
 def read_pdf(file_path: str):
     """读取 PDF 文件内容。"""
+    try:
+        import pdfplumber
+    except ImportError as exc:
+        raise RuntimeError("当前环境未安装 pdfplumber，暂不支持 PDF 文件") from exc
+
     content = []
     with pdfplumber.open(file_path) as pdf:
         for page in pdf.pages:
@@ -36,6 +54,11 @@ def read_pdf(file_path: str):
 
 def read_word(file_path: str):
     """读取 Word 文档段落内容。"""
+    try:
+        import docx
+    except ImportError as exc:
+        raise RuntimeError("当前环境未安装 python-docx，暂不支持 Word 文档") from exc
+
     content = []
     doc = docx.Document(file_path)
     for paragraph in doc.paragraphs:
@@ -96,6 +119,11 @@ def read_text(file_path: str):
 
 def translate_docx(input_path: str, output_path: str, tone_style, custom_dict=None):
     """翻译 Word 文档并导出为纯文本文件。"""
+    try:
+        from docx import Document
+    except ImportError as exc:
+        raise RuntimeError("当前环境未安装 python-docx，暂不支持 Word 文档") from exc
+
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     doc = Document(input_path)
     with open(output_path, "w", encoding="utf-8") as f:
