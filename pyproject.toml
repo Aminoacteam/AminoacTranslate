@@ -27,6 +27,8 @@ org = "com.aminoacteam"
 product = "AminoacTranslate"
 company = "Aminoacteam"
 copyright = "Copyright (C) 2026 Aminoacteam"
+# jieba 在 PyPI 仅发布纯 Python sdist（.tar.gz），无预编译 wheel，需允许从源码包安装
+source_packages = ["jieba"]
 
 [tool.flet.app]
 path = "."
