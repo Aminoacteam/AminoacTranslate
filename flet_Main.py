@@ -188,7 +188,13 @@ def main(page: ft.Page):
         overflow=ft.TextOverflow.ELLIPSIS,
     )
     source_label = ft.Text(
-        "阿弥诺斯语 → 拼音还原" if app_state["mode"] == "to_pinyin" else "中文 / 原文",
+        "中文 / 原文",
+        size=15,
+        weight=ft.FontWeight.W_600,
+        color=palette["primary"],
+    )
+    restored_label = ft.Text(
+        "拼音 / 词典还原",
         size=15,
         weight=ft.FontWeight.W_600,
         color=palette["primary"],
@@ -585,13 +591,9 @@ def main(page: ft.Page):
 
     def toggle_mode_click(e):
         app_state["mode"] = "to_pinyin" if app_state["mode"] == "to_aminoac" else "to_aminoac"
-        if app_state["mode"] == "to_pinyin":
-            source_label.value = "阿弥诺斯语 → 拼音还原"
-            output_field.hint_text = "还原结果"
-        else:
-            source_label.value = "中文 / 原文"
-            output_field.hint_text = "翻译结果"
+        sync_mode_headers()
         input_field.hint_text = _source_hint_text()
+        output_field.hint_text = "还原结果" if app_state["mode"] == "to_pinyin" else "翻译结果"
         if (output_field.value or "").strip():
             # 将上次结果填入输入框，方便一键正反互转
             input_field.value = output_field.value
@@ -1371,20 +1373,49 @@ def main(page: ft.Page):
         else ft.VerticalDivider(width=1, color=palette["border"])
     )
 
+    source_header_row = ft.Row(
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=6,
+    )
+    target_header_row = ft.Row(
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=8,
+    )
+    selected_file_box = ft.Container(selected_file_text, expand=True, padding=ft.Padding.only(left=4))
+    tone_desc_box = ft.Container(tone_desc_text, expand=True)
+
+    def sync_mode_headers():
+        if app_state["mode"] == "to_pinyin":
+            # 逆向还原模式：阿弥诺斯语风格选择放在左侧输入栏，还原目标放在右侧输出栏
+            source_header_row.controls = [
+                tone_dropdown,
+                tone_desc_box,
+                selected_file_box,
+                mode_toggle_button,
+            ]
+            target_header_row.controls = [
+                restored_label,
+            ]
+        else:
+            # 正向翻译模式：中文在左侧输入栏，目标风格选择在右侧输出栏
+            source_header_row.controls = [
+                source_label,
+                selected_file_box,
+                mode_toggle_button,
+            ]
+            target_header_row.controls = [
+                tone_dropdown,
+                tone_desc_box,
+            ]
+
+    sync_mode_headers()
+
     source_pane = ft.Container(
         expand=True,
         padding=16,
         content=ft.Column(
             [
-                ft.Row(
-                    [
-                        source_label,
-                        mode_toggle_button,
-                        ft.Container(selected_file_text, expand=True, padding=ft.Padding.only(left=4)),
-                    ],
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    spacing=2,
-                ),
+                source_header_row,
                 source_divider,
                 ft.Container(input_field, expand=True),
                 ft.Row(
@@ -1410,14 +1441,7 @@ def main(page: ft.Page):
         padding=16,
         content=ft.Column(
             [
-                ft.Row(
-                    [
-                        tone_dropdown,
-                        ft.Container(tone_desc_text, expand=True),
-                    ],
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    spacing=8,
-                ),
+                target_header_row,
                 target_divider,
                 ft.Container(output_field, expand=True),
                 ft.Row(
@@ -1462,6 +1486,7 @@ def main(page: ft.Page):
         version_text.color = palette["muted"]
         version_badge.bgcolor = palette["divider"]
         source_label.color = palette["primary"]
+        restored_label.color = palette["primary"]
         selected_file_text.color = palette["primary"]
         tone_desc_text.color = palette["muted"]
         char_count_text.color = palette["muted"]
