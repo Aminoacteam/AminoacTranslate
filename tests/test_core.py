@@ -133,10 +133,10 @@ class TestFileIO(unittest.TestCase):
             with open(utf8_path, "w", encoding="utf-8") as f:
                 f.write("你好，世界。\n4 3\n")
             with open(gb_path, "w", encoding="gb18030") as f:
-                f.write("阿弥诺斯语测试。\n")
+                f.write("阿米诺斯语测试。\n")
 
             self.assertEqual(process_file(utf8_path, TONE_STYLES[2]), ["Eijihs， oahin。", "World Hello"])
-            self.assertEqual(process_file(gb_path, TONE_STYLES[2]), ["Ihsec uy isoun ima。"])
+            self.assertEqual(process_file(gb_path, TONE_STYLES[2]), ["Ihsec uy isounim a。"])
 
     @unittest.skipUnless(DOCX_SUPPORT, "python-docx not installed")
     def test_export_docx_roundtrip(self):

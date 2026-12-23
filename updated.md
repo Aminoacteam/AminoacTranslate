@@ -14,7 +14,7 @@
 - 升级 `translate_docx_to_docx()`：翻译 `.docx` 正文段落与表格单元格（含合并单元格去重），并尽量保留首 run 字体/加粗/字号/颜色样式；Flet 单文件导入 `.docx` 后导出优先走原格式保留路径
 - 新增多文件批量翻译（`batch_translate_files()` 与 Flet 批量按钮），支持实时进度、同名防覆盖、结果汇总弹窗与历史记录
 - 完成真实多页中文 PDF 样本（`tests/fixtures/sample_zh.pdf`）端到端提取与翻译实测并纳入单元测试
-- 新增逆向还原模式（`⇄` 阿弥诺斯语 → 拼音/词典反查）、逐词对照弹窗（支持一键加入词典）、用户偏好持久化（`core/settings.py`，含历史保留上限设置）及自定义词典 JSON/CSV 合并/覆盖导入导出
+- 新增逆向还原模式（`⇄` 阿米诺斯语 → 拼音/词典反查）、逐词对照弹窗（支持一键加入词典）、用户偏好持久化（`core/settings.py`，含历史保留上限设置）及自定义词典 JSON/CSV 合并/覆盖导入导出
 - 修复逆向还原模式界面布局：将风格下拉菜单与说明自动切换至左侧输入栏，右侧显示「拼音 / 词典还原」
 - 新增移动端 TTS / 音频方案（`core/mobile_audio.py`）：纯标准库 `reverse_wav_file()` 逐帧倒放 PCM WAV、Android `pyjnius` 离线 `TextToSpeech` 桥接（支持语速与倒放合成 WAV）、以及可选纯 Python `gTTS` + `flet-audio` 在线朗读方案，并同步更新 `readme.md` 与 `pyproject.toml`
 - 新增标点排版开关（`trim_punct_space` 去掉中文标点后多余空格、`normalize_ascii_punct` 中文标点转英文标点）

@@ -400,7 +400,7 @@ def translate_breakdown(
 def reverse_aminoac_to_pinyin(
     text: str, tone_style: ToneStyle = None, custom_dict=None, options=None
 ) -> str:
-    """将阿弥诺斯语逆向还原为正常词序/句序的拼音，命中自定义词典时反查原文。"""
+    """将阿米诺斯语逆向还原为正常词序/句序的拼音，命中自定义词典时反查原文。"""
     if not text or not text.strip():
         return ""
     opts = _normalize_options(options)

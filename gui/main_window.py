@@ -10,7 +10,7 @@ class TranslationApp:
     def __init__(self, root, services: dict):
         self.services = services
         self.root = root
-        self.root.title(f"阿弥诺斯语翻译器 V{APP_VERSION}")
+        self.root.title(f"阿米诺斯语翻译器 V{APP_VERSION}")
         self.root.geometry("900x650")
         self.style_var = tk.StringVar(value=self.services['TONE_STYLES'][0].name)
         self.setup_ui()

@@ -200,7 +200,7 @@ def main(page: ft.Page):
 
     def source_hint_text() -> str:
         if state["mode"] == "to_pinyin":
-            return "粘贴阿弥诺斯语文本，还原为正常词序的拼音或词典原文..."
+            return "粘贴阿米诺斯语文本，还原为正常词序的拼音或词典原文..."
         return f"输入中文内容，或导入 {ext_label} 文档/字幕..."
 
     # --- 顶部与输入输出控件 ---
@@ -668,7 +668,7 @@ def main(page: ft.Page):
             char_count_text.value = f"{len(input_field.value or '')} 字符"
             output_field.value = translate_by_mode(input_field.value.strip(), current_style())
         persist_settings()
-        status_text.value = "已切换为：阿弥诺斯语 → 拼音还原" if state["mode"] == "to_pinyin" else "已切换为：中文 → 阿弥诺斯语"
+        status_text.value = "已切换为：阿米诺斯语 → 拼音还原" if state["mode"] == "to_pinyin" else "已切换为：中文 → 阿米诺斯语"
         status_text.color = palette()["muted"]
         page.update()
 
@@ -676,7 +676,7 @@ def main(page: ft.Page):
         icon=ft.Icons.SWAP_HORIZ,
         icon_size=20,
         icon_color=p0["primary"],
-        tooltip="切换方向：中文→阿弥诺斯语 / 阿弥诺斯语→拼音还原",
+        tooltip="切换方向：中文→阿米诺斯语 / 阿米诺斯语→拼音还原",
         on_click=toggle_mode_click,
     )
     sync_mode_headers()

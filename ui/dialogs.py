@@ -119,7 +119,7 @@ class DictDialogController:
         )
         self.key_field = ft.TextField(
             label="原文关键词",
-            hint_text="例如：阿弥诺斯",
+            hint_text="例如：阿米诺斯",
             dense=True,
             expand=True,
         )
@@ -376,7 +376,7 @@ class TtsDialogController:
             on_change=self._on_rate_change,
         )
         self.reverse_switch = ft.Switch(
-            label="倒放音频（阿弥诺斯语效果）",
+            label="倒放音频（阿米诺斯语效果）",
             value=tts_settings["reverse"],
             on_change=self._on_reverse_change,
         )
