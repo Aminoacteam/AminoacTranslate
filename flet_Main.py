@@ -1,4 +1,4 @@
-"""AminoacTranslate Flet 桌面客户端 (适配 Flet 0.85.3)。"""
+"""AminoacTranslate Flet 桌面/移动端客户端 (适配 Flet 0.85.3)。"""
 import asyncio
 import os
 import sys
@@ -12,20 +12,46 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from core.audio import TTS_AVAILABLE, speak_text_in_thread
-from core.file_io import process_file, supported_extensions
+from core.file_io import process_file_to_text, supported_extensions
 from core.history import HISTORY_DIR, HistoryRecord, load_history, save_history
-from core.translate import TONE_STYLES, detect_and_translate
+from core.subtitle import is_subtitle_file
+from core.translate import (
+    CUSTOM_TRANSLATION_DICT,
+    TONE_STYLES,
+    detect_and_translate,
+    save_custom_dict,
+)
 
 MAX_HISTORY = 20
 TEMP_AUDIO = os.path.join(HISTORY_DIR, "temp_audio.wav")
 
-BG_COLOR = "#F1F3F4"
-SURFACE_COLOR = "#FFFFFF"
-PRIMARY_COLOR = "#1A73E8"
-TEXT_COLOR = "#202124"
-MUTED_TEXT_COLOR = "#5F6368"
-BORDER_COLOR = "#DADCE0"
-DIVIDER_COLOR = "#E8EAED"
+LIGHT_PALETTE = {
+    "bg": "#F1F3F4",
+    "surface": "#FFFFFF",
+    "primary": "#1A73E8",
+    "primary_soft": "#E8F0FE",
+    "text": "#202124",
+    "muted": "#5F6368",
+    "border": "#DADCE0",
+    "divider": "#E8EAED",
+    "disabled": "#BDBDBD",
+    "error": "#D93025",
+    "snack_bg": "#323232",
+}
+
+DARK_PALETTE = {
+    "bg": "#18191A",
+    "surface": "#242526",
+    "primary": "#669DF6",
+    "primary_soft": "#1F3354",
+    "text": "#E4E6EB",
+    "muted": "#B0B3B8",
+    "border": "#3A3B3C",
+    "divider": "#3E4042",
+    "disabled": "#606266",
+    "error": "#F28B82",
+    "snack_bg": "#3A3B3C",
+}
 
 
 def _preview(text: str, limit: int = 40) -> str:
@@ -44,13 +70,16 @@ def main(page: ft.Page):
     ext_label = " / ".join(ext.upper() for ext in allowed_exts)
     tts_enabled = TTS_AVAILABLE and not is_mobile
 
+    is_dark = False
+    palette = dict(LIGHT_PALETTE)
+
     page.title = "AminoacTranslate V2.3"
     if not is_mobile:
-        page.window.width = 1100
-        page.window.height = 800
-        page.window.min_width = 900
-        page.window.min_height = 640
-    page.bgcolor = BG_COLOR
+        page.window.width = 1120
+        page.window.height = 820
+        page.window.min_width = 920
+        page.window.min_height = 660
+    page.bgcolor = palette["bg"]
     page.theme_mode = ft.ThemeMode.LIGHT
     page.padding = 14 if is_mobile else 28
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
@@ -60,36 +89,49 @@ def main(page: ft.Page):
     history_records = load_history()
     audio_lock = threading.Lock()
     is_speaking = False
+    export_state = {"name": "translated.txt", "ext": "txt"}
 
     # Flet 0.85+：FilePicker 作为 Service 注册到 page.services
     file_picker = ft.FilePicker()
     page.services.append(file_picker)
 
-    # --- UI 控件 ---
+    # --- 顶部与状态控件 ---
+    app_icon = ft.Icon(ft.Icons.TRANSLATE, color=palette["primary"], size=28)
+    app_title = ft.Text("Aminoac 翻译", size=22, weight=ft.FontWeight.W_500, color=palette["text"])
+    version_text = ft.Text("Flet V2.3", size=11, color=palette["muted"])
+    version_badge = ft.Container(
+        content=version_text,
+        bgcolor=palette["divider"],
+        border_radius=4,
+        padding=ft.Padding.symmetric(horizontal=6, vertical=2),
+    )
+
     tone_desc_text = ft.Text(
         value=TONE_STYLES[0].description,
         size=12,
-        color=MUTED_TEXT_COLOR,
+        color=palette["muted"],
     )
     selected_file_text = ft.Text(
         value="",
         size=12,
-        color=PRIMARY_COLOR,
+        color=palette["primary"],
         max_lines=1,
         overflow=ft.TextOverflow.ELLIPSIS,
     )
-    char_count_text = ft.Text(value="0 字符", size=12, color=MUTED_TEXT_COLOR)
-    status_text = ft.Text(value="就绪", size=12, color=MUTED_TEXT_COLOR)
+    source_label = ft.Text("中文 / 原文", size=15, weight=ft.FontWeight.W_600, color=palette["primary"])
+    char_count_text = ft.Text(value="0 字符", size=12, color=palette["muted"])
+    status_text = ft.Text(value="就绪（Ctrl+Enter 快速翻译）" if not is_mobile else "就绪", size=12, color=palette["muted"])
     progress_ring = ft.ProgressRing(width=14, height=14, stroke_width=2, visible=False)
-    history_count_text = ft.Text(value="历史记录", size=15, weight=ft.FontWeight.W_600, color=TEXT_COLOR)
+    history_icon = ft.Icon(ft.Icons.HISTORY, size=18, color=palette["muted"])
+    history_count_text = ft.Text(value="历史记录", size=15, weight=ft.FontWeight.W_600, color=palette["text"])
 
     def notify(message: str, is_error: bool = False):
         status_text.value = message
-        status_text.color = "#D93025" if is_error else MUTED_TEXT_COLOR
+        status_text.color = palette["error"] if is_error else palette["muted"]
         page.show_dialog(
             ft.SnackBar(
-                content=ft.Text(message, color=SURFACE_COLOR),
-                bgcolor="#D93025" if is_error else "#323232",
+                content=ft.Text(message, color="#FFFFFF"),
+                bgcolor=palette["error"] if is_error else palette["snack_bg"],
                 duration=2200,
             )
         )
@@ -99,7 +141,7 @@ def main(page: ft.Page):
         progress_ring.visible = busy
         if message:
             status_text.value = message
-            status_text.color = PRIMARY_COLOR if busy else MUTED_TEXT_COLOR
+            status_text.color = palette["primary"] if busy else palette["muted"]
         page.update()
 
     async def copy_to_clipboard(text: str, ok_message: str = "已复制到剪贴板"):
@@ -121,6 +163,17 @@ def main(page: ft.Page):
     def current_style():
         return style_map.get(tone_dropdown.value, TONE_STYLES[0])
 
+    def retranslate_if_present(reason: str):
+        source_text = (input_field.value or "").strip()
+        if source_text and (output_field.value or "").strip() and not export_state["name"].endswith((".srt", ".vtt")):
+            try:
+                output_field.value = detect_and_translate(source_text, current_style())
+                status_text.value = reason
+                status_text.color = palette["muted"]
+            except Exception as exc:
+                status_text.value = f"翻译失败：{exc}"
+                status_text.color = palette["error"]
+
     def record_history(source: str, target: str, style):
         history_records.insert(0, HistoryRecord(source, target, style))
         if len(history_records) > MAX_HISTORY:
@@ -130,6 +183,147 @@ def main(page: ft.Page):
         except Exception as exc:
             notify(f"历史记录保存失败：{exc}", is_error=True)
         refresh_history()
+
+    # --- 自定义词典弹窗 ---
+    dict_list_view = ft.ListView(height=240, spacing=6, padding=0)
+    dict_key_field = ft.TextField(
+        label="原文关键词",
+        hint_text="例如：阿弥诺斯",
+        dense=True,
+        expand=True,
+    )
+    dict_val_field = ft.TextField(
+        label="目标译文",
+        hint_text="例如：Aminoac",
+        dense=True,
+        expand=True,
+    )
+    dict_count_badge = ft.TextButton(
+        content=f"词典（{len(CUSTOM_TRANSLATION_DICT)}）",
+        icon=ft.Icons.BOOK,
+    )
+
+    def update_dict_button_label():
+        dict_count_badge.content = f"词典（{len(CUSTOM_TRANSLATION_DICT)}）"
+
+    def refresh_dict_list():
+        dict_list_view.controls.clear()
+        if not CUSTOM_TRANSLATION_DICT:
+            dict_list_view.controls.append(
+                ft.Container(
+                    content=ft.Text("暂无自定义词条", color=palette["muted"], size=13),
+                    padding=16,
+                    alignment=ft.Alignment(0, 0),
+                )
+            )
+            return
+
+        for word, replacement in CUSTOM_TRANSLATION_DICT.items():
+            def _delete_entry(_, w=word):
+                updated = dict(CUSTOM_TRANSLATION_DICT)
+                updated.pop(w, None)
+                try:
+                    save_custom_dict(updated)
+                except Exception as exc:
+                    notify(f"词典保存失败：{exc}", is_error=True)
+                    return
+                update_dict_button_label()
+                refresh_dict_list()
+                retranslate_if_present(f"已删除词条「{w}」并重新翻译")
+                page.update()
+
+            dict_list_view.controls.append(
+                ft.Container(
+                    bgcolor=palette["bg"],
+                    border=ft.Border.all(1, palette["border"]),
+                    border_radius=6,
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=6),
+                    content=ft.Row(
+                        [
+                            ft.Text(word, size=13, weight=ft.FontWeight.W_600, color=palette["text"], expand=True),
+                            ft.Text("→", size=13, color=palette["muted"]),
+                            ft.Text(str(replacement), size=13, color=palette["primary"], expand=True),
+                            ft.IconButton(
+                                icon=ft.Icons.DELETE_OUTLINE,
+                                icon_size=18,
+                                icon_color=palette["muted"],
+                                tooltip="删除词条",
+                                on_click=_delete_entry,
+                            ),
+                        ],
+                        spacing=8,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                )
+            )
+
+    def add_dict_entry(e):
+        key = (dict_key_field.value or "").strip()
+        val = (dict_val_field.value or "").strip()
+        if not key or not val:
+            notify("请同时填写原文关键词与目标译文", is_error=True)
+            return
+        updated = dict(CUSTOM_TRANSLATION_DICT)
+        updated[key] = val
+        try:
+            save_custom_dict(updated)
+        except Exception as exc:
+            notify(f"词典保存失败：{exc}", is_error=True)
+            return
+        dict_key_field.value = ""
+        dict_val_field.value = ""
+        update_dict_button_label()
+        refresh_dict_list()
+        retranslate_if_present(f"已保存词条「{key}」并重新翻译")
+        page.update()
+
+    def close_dict_dialog(e):
+        page.pop_dialog()
+
+    dict_dialog = ft.AlertDialog(
+        modal=False,
+        title=ft.Row(
+            [
+                ft.Icon(ft.Icons.BOOK, color=palette["primary"], size=20),
+                ft.Text("自定义词典", size=18, weight=ft.FontWeight.W_600),
+            ],
+            spacing=8,
+        ),
+        content=ft.Container(
+            width=460,
+            content=ft.Column(
+                [
+                    ft.Text("命中的词条将直接替换为目标译文，保存后立即生效。", size=12, color=palette["muted"]),
+                    ft.Row(
+                        [
+                            dict_key_field,
+                            dict_val_field,
+                            ft.IconButton(
+                                icon=ft.Icons.ADD,
+                                icon_color=palette["primary"],
+                                tooltip="添加 / 更新词条",
+                                on_click=add_dict_entry,
+                            ),
+                        ],
+                        spacing=6,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    ft.Divider(height=1, color=palette["divider"]),
+                    dict_list_view,
+                ],
+                spacing=10,
+                tight=True,
+            ),
+        ),
+        actions=[ft.TextButton(content="关闭", on_click=close_dict_dialog)],
+        actions_alignment=ft.MainAxisAlignment.END,
+    )
+
+    def open_dict_dialog(e):
+        refresh_dict_list()
+        page.show_dialog(dict_dialog)
+
+    dict_count_badge.on_click = open_dict_dialog
 
     # --- 输入 / 输出控件 ---
     def on_input_change(e):
@@ -144,9 +338,9 @@ def main(page: ft.Page):
         autofocus=not is_mobile,
         border=ft.InputBorder.NONE,
         filled=False,
-        hint_text=f"输入中文内容，或点击左下角导入 {ext_label} 文档...",
+        hint_text=f"输入中文内容，或导入 {ext_label} 文档/字幕...",
         text_size=16 if is_mobile else 17,
-        color=TEXT_COLOR,
+        color=palette["text"],
         on_change=on_input_change,
     )
 
@@ -160,22 +354,13 @@ def main(page: ft.Page):
         filled=False,
         hint_text="翻译结果",
         text_size=16 if is_mobile else 17,
-        color=PRIMARY_COLOR,
+        color=palette["primary"],
     )
 
     def on_tone_select(e):
         style = current_style()
         tone_desc_text.value = style.description
-        source_text = (input_field.value or "").strip()
-        if source_text and (output_field.value or "").strip():
-            try:
-                translated = detect_and_translate(source_text, style)
-                output_field.value = translated
-                status_text.value = f"已切换为「{style.name}」并重新翻译"
-                status_text.color = MUTED_TEXT_COLOR
-            except Exception as exc:
-                status_text.value = f"翻译失败：{exc}"
-                status_text.color = "#D93025"
+        retranslate_if_present(f"已切换为「{style.name}」并重新翻译")
         page.update()
 
     tone_dropdown = ft.Dropdown(
@@ -185,13 +370,13 @@ def main(page: ft.Page):
         dense=True,
         border=ft.InputBorder.NONE,
         text_size=15,
-        color=PRIMARY_COLOR,
-        text_style=ft.TextStyle(weight=ft.FontWeight.W_600, color=PRIMARY_COLOR),
+        color=palette["primary"],
+        text_style=ft.TextStyle(weight=ft.FontWeight.W_600, color=palette["primary"]),
         on_select=on_tone_select,
     )
 
-    # --- 事件处理 ---
-    def translate_click(e):
+    # --- 核心事件处理 ---
+    def translate_click(e=None):
         source_text = (input_field.value or "").strip()
         if not source_text:
             notify("请输入要翻译的中文内容")
@@ -200,8 +385,10 @@ def main(page: ft.Page):
             style = current_style()
             translated = detect_and_translate(source_text, style)
             output_field.value = translated
+            export_state["name"] = "translated.txt"
+            export_state["ext"] = "txt"
             status_text.value = "翻译完成"
-            status_text.color = MUTED_TEXT_COLOR
+            status_text.color = palette["muted"]
             record_history(source_text, translated, style)
         except Exception as exc:
             output_field.value = ""
@@ -213,8 +400,10 @@ def main(page: ft.Page):
         output_field.value = ""
         selected_file_text.value = ""
         char_count_text.value = "0 字符"
+        export_state["name"] = "translated.txt"
+        export_state["ext"] = "txt"
         status_text.value = "已清空"
-        status_text.color = MUTED_TEXT_COLOR
+        status_text.color = palette["muted"]
         page.update()
 
     async def copy_click(e):
@@ -222,7 +411,7 @@ def main(page: ft.Page):
 
     async def translate_file_click(e):
         files = await file_picker.pick_files(
-            dialog_title="选择要翻译的文档",
+            dialog_title="选择要翻译的文档或字幕",
             file_type=ft.FilePickerFileType.CUSTOM,
             allowed_extensions=allowed_exts,
             allow_multiple=False,
@@ -236,17 +425,27 @@ def main(page: ft.Page):
             return
 
         file_name = os.path.basename(file_path)
+        stem, raw_ext = os.path.splitext(file_name)
+        ext = raw_ext.lstrip(".").lower()
         selected_file_text.value = f"已选：{file_name}"
         style = current_style()
-        set_busy(True, f"正在翻译 {file_name}...")
+        is_sub = is_subtitle_file(file_path)
+        set_busy(True, f"正在翻译{'字幕' if is_sub else '文档'} {file_name}...")
         try:
-            translated_lines = await asyncio.to_thread(process_file, file_path, style)
-            result_text = "\n\n".join(line for line in translated_lines if line)
+            result_text = await asyncio.to_thread(process_file_to_text, file_path, style)
             output_field.value = result_text
-            record_history(f"[文档] {file_name}", result_text, style)
-            notify(f"文档翻译完成：{file_name}")
+            if is_sub:
+                export_state["name"] = f"{stem}_aminoac.{ext}"
+                export_state["ext"] = ext
+                tag = "[字幕]"
+            else:
+                export_state["name"] = f"{stem}_aminoac.txt"
+                export_state["ext"] = "txt"
+                tag = "[文档]"
+            record_history(f"{tag} {file_name}", result_text, style)
+            notify(f"{'字幕' if is_sub else '文档'}翻译完成：{file_name}")
         except Exception as exc:
-            notify(f"文档翻译失败：{exc}", is_error=True)
+            notify(f"文件翻译失败：{exc}", is_error=True)
         finally:
             set_busy(False)
 
@@ -255,17 +454,18 @@ def main(page: ft.Page):
         if not content:
             notify("没有可保存的翻译结果")
             return
+        ext = export_state["ext"]
         save_path = await file_picker.save_file(
             dialog_title="保存翻译结果",
-            file_name="translated.txt",
+            file_name=export_state["name"],
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["txt"],
+            allowed_extensions=[ext],
         )
         if not save_path:
             return
         try:
             with open(save_path, "w", encoding="utf-8") as f:
-                f.write(content)
+                f.write(content + ("\n" if ext in ("srt", "vtt") else ""))
             notify(f"已保存至：{os.path.basename(save_path)}")
         except Exception as exc:
             notify(f"保存失败：{exc}", is_error=True)
@@ -294,7 +494,7 @@ def main(page: ft.Page):
         try:
             await asyncio.to_thread(_run_tts)
             status_text.value = "朗读完成"
-            status_text.color = MUTED_TEXT_COLOR
+            status_text.color = palette["muted"]
         except Exception as exc:
             notify(f"朗读失败：{exc}", is_error=True)
         finally:
@@ -302,16 +502,65 @@ def main(page: ft.Page):
             speak_button.disabled = False
             set_busy(False)
 
+    upload_button = ft.IconButton(
+        icon=ft.Icons.UPLOAD_FILE,
+        icon_color=palette["muted"],
+        tooltip=f"导入并翻译文档/字幕 ({ext_label})",
+        on_click=translate_file_click,
+    )
+    clear_button = ft.IconButton(
+        icon=ft.Icons.CLEAR,
+        icon_color=palette["muted"],
+        tooltip="清空",
+        on_click=clear_click,
+    )
+    copy_button = ft.IconButton(
+        icon=ft.Icons.CONTENT_COPY,
+        icon_color=palette["muted"],
+        tooltip="复制译文",
+        on_click=copy_click,
+    )
     speak_button = ft.IconButton(
         icon=ft.Icons.VOLUME_UP,
-        icon_color=MUTED_TEXT_COLOR if tts_enabled else "#BDBDBD",
+        icon_color=palette["muted"] if tts_enabled else palette["disabled"],
         tooltip="倒放朗读（将原文语音倒放）" if tts_enabled else "当前平台暂不支持倒放朗读",
         disabled=not tts_enabled,
         on_click=speak_click,
     )
+    save_button = ft.IconButton(
+        icon=ft.Icons.SAVE_ALT,
+        icon_color=palette["muted"],
+        tooltip="保存译文（文档为 TXT，字幕保留原格式）",
+        on_click=save_result_click,
+    )
+    translate_button = ft.Button(
+        content="翻译",
+        bgcolor=palette["primary"],
+        color="#FFFFFF",
+        height=38,
+        width=96,
+        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=6)),
+        on_click=translate_click,
+    )
 
-    # --- 历史记录 ---
+    # --- 历史记录（搜索 + 单条删除） ---
     history_view = ft.ListView(expand=True, spacing=8, padding=0)
+
+    def on_history_search_change(e):
+        refresh_history()
+        page.update()
+
+    history_search_field = ft.TextField(
+        hint_text="搜索历史...",
+        prefix_icon=ft.Icons.SEARCH,
+        dense=True,
+        width=180 if is_mobile else 220,
+        height=36,
+        text_size=13,
+        content_padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+        border_color=palette["border"],
+        on_change=on_history_search_change,
+    )
 
     def clear_history_click(e):
         if not history_records:
@@ -325,8 +574,19 @@ def main(page: ft.Page):
         refresh_history()
         notify("历史记录已清空")
 
+    def delete_record(record: HistoryRecord):
+        if record in history_records:
+            history_records.remove(record)
+            try:
+                save_history(history_records)
+            except Exception as exc:
+                notify(f"删除记录失败：{exc}", is_error=True)
+                return
+            refresh_history()
+            page.update()
+
     def restore_record(rec: HistoryRecord):
-        if not rec.input.startswith("[文档] "):
+        if not (rec.input.startswith("[文档] ") or rec.input.startswith("[字幕] ")):
             input_field.value = rec.input
             char_count_text.value = f"{len(rec.input)} 字符"
         output_field.value = rec.output
@@ -334,33 +594,52 @@ def main(page: ft.Page):
             tone_dropdown.value = rec.style
             tone_desc_text.value = style_map[rec.style].description
         status_text.value = f"已恢复 {rec.timestamp} 的记录"
-        status_text.color = MUTED_TEXT_COLOR
+        status_text.color = palette["muted"]
         page.update()
 
     def refresh_history():
-        history_count_text.value = f"历史记录（{len(history_records)}）"
-        history_view.controls.clear()
+        query = (history_search_field.value or "").strip().lower()
+        filtered = [
+            rec
+            for rec in history_records
+            if not query
+            or query in (rec.input or "").lower()
+            or query in (rec.output or "").lower()
+            or query in (rec.style or "").lower()
+        ]
+        if query:
+            history_count_text.value = f"历史记录（{len(filtered)}/{len(history_records)}）"
+        else:
+            history_count_text.value = f"历史记录（{len(history_records)}）"
 
-        if not history_records:
+        history_view.controls.clear()
+        if not filtered:
             history_view.controls.append(
                 ft.Container(
-                    content=ft.Text("暂无翻译历史", color=MUTED_TEXT_COLOR, size=13),
+                    content=ft.Text(
+                        "未找到匹配的历史记录" if query else "暂无翻译历史",
+                        color=palette["muted"],
+                        size=13,
+                    ),
                     padding=20,
                     alignment=ft.Alignment(0, 0),
                 )
             )
             return
 
-        for rec in history_records:
+        for rec in filtered:
             async def _on_copy(_, output=rec.output):
                 await copy_to_clipboard(output, "已复制该条译文")
 
             def _on_restore(_, record=rec):
                 restore_record(record)
 
+            def _on_delete(_, record=rec):
+                delete_record(record)
+
             card = ft.Container(
-                bgcolor=SURFACE_COLOR,
-                border=ft.Border.all(1, BORDER_COLOR),
+                bgcolor=palette["surface"],
+                border=ft.Border.all(1, palette["border"]),
                 border_radius=8,
                 padding=ft.Padding.symmetric(horizontal=14, vertical=10),
                 content=ft.Row(
@@ -373,19 +652,19 @@ def main(page: ft.Page):
                                             content=ft.Text(
                                                 rec.style or "未知",
                                                 size=11,
-                                                color=PRIMARY_COLOR,
+                                                color=palette["primary"],
                                                 weight=ft.FontWeight.W_600,
                                             ),
-                                            bgcolor="#E8F0FE",
+                                            bgcolor=palette["primary_soft"],
                                             border_radius=4,
                                             padding=ft.Padding.symmetric(horizontal=6, vertical=2),
                                         ),
-                                        ft.Text(rec.timestamp, size=11, color=MUTED_TEXT_COLOR),
+                                        ft.Text(rec.timestamp, size=11, color=palette["muted"]),
                                     ],
                                     spacing=8,
                                 ),
-                                ft.Text(_preview(rec.input, 50), size=13, color=TEXT_COLOR, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
-                                ft.Text(_preview(rec.output, 60), size=13, color=MUTED_TEXT_COLOR, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                                ft.Text(_preview(rec.input, 50), size=13, color=palette["text"], max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                                ft.Text(_preview(rec.output, 60), size=13, color=palette["muted"], max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                             ],
                             spacing=4,
                             expand=True,
@@ -395,16 +674,23 @@ def main(page: ft.Page):
                                 ft.IconButton(
                                     icon=ft.Icons.RESTORE,
                                     icon_size=18,
-                                    icon_color=MUTED_TEXT_COLOR,
+                                    icon_color=palette["muted"],
                                     tooltip="恢复到编辑区",
                                     on_click=_on_restore,
                                 ),
                                 ft.IconButton(
                                     icon=ft.Icons.CONTENT_COPY,
                                     icon_size=18,
-                                    icon_color=MUTED_TEXT_COLOR,
+                                    icon_color=palette["muted"],
                                     tooltip="复制译文",
                                     on_click=_on_copy,
+                                ),
+                                ft.IconButton(
+                                    icon=ft.Icons.CLOSE,
+                                    icon_size=18,
+                                    icon_color=palette["muted"],
+                                    tooltip="删除该条记录",
+                                    on_click=_on_delete,
                                 ),
                             ],
                             spacing=0,
@@ -418,6 +704,14 @@ def main(page: ft.Page):
     refresh_history()
 
     # --- 布局组装 ---
+    source_divider = ft.Divider(height=1, color=palette["divider"])
+    target_divider = ft.Divider(height=1, color=palette["divider"])
+    pane_divider = (
+        ft.Divider(height=1, color=palette["border"])
+        if is_mobile
+        else ft.VerticalDivider(width=1, color=palette["border"])
+    )
+
     source_pane = ft.Container(
         expand=True,
         padding=16,
@@ -425,38 +719,20 @@ def main(page: ft.Page):
             [
                 ft.Row(
                     [
-                        ft.Text("中文 / 原文", size=15, weight=ft.FontWeight.W_600, color=PRIMARY_COLOR),
+                        source_label,
                         ft.Container(selected_file_text, expand=True, padding=ft.Padding.only(left=8)),
                     ],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
-                ft.Divider(height=1, color=DIVIDER_COLOR),
+                source_divider,
                 ft.Container(input_field, expand=True),
                 ft.Row(
                     [
-                        ft.IconButton(
-                            icon=ft.Icons.UPLOAD_FILE,
-                            icon_color=MUTED_TEXT_COLOR,
-                            tooltip=f"导入并翻译文档 ({ext_label})",
-                            on_click=translate_file_click,
-                        ),
-                        ft.IconButton(
-                            icon=ft.Icons.CLEAR,
-                            icon_color=MUTED_TEXT_COLOR,
-                            tooltip="清空",
-                            on_click=clear_click,
-                        ),
+                        upload_button,
+                        clear_button,
                         ft.Container(expand=True),
                         char_count_text,
-                        ft.Button(
-                            content="翻译",
-                            bgcolor=PRIMARY_COLOR,
-                            color=SURFACE_COLOR,
-                            height=38,
-                            width=96,
-                            style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=6)),
-                            on_click=translate_click,
-                        ),
+                        translate_button,
                     ],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     spacing=4,
@@ -480,23 +756,13 @@ def main(page: ft.Page):
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     spacing=8,
                 ),
-                ft.Divider(height=1, color=DIVIDER_COLOR),
+                target_divider,
                 ft.Container(output_field, expand=True),
                 ft.Row(
                     [
-                        ft.IconButton(
-                            icon=ft.Icons.CONTENT_COPY,
-                            icon_color=MUTED_TEXT_COLOR,
-                            tooltip="复制译文",
-                            on_click=copy_click,
-                        ),
+                        copy_button,
                         speak_button,
-                        ft.IconButton(
-                            icon=ft.Icons.SAVE_ALT,
-                            icon_color=MUTED_TEXT_COLOR,
-                            tooltip="保存译文为 TXT",
-                            on_click=save_result_click,
-                        ),
+                        save_button,
                         ft.Container(expand=True),
                         progress_ring,
                         status_text,
@@ -511,55 +777,92 @@ def main(page: ft.Page):
     )
 
     translation_card = ft.Container(
-        bgcolor=SURFACE_COLOR,
-        border=ft.Border.all(1, BORDER_COLOR),
+        bgcolor=palette["surface"],
+        border=ft.Border.all(1, palette["border"]),
         border_radius=12,
         height=440 if is_mobile else 370,
         content=(
-            ft.Column(
-                [
-                    source_pane,
-                    ft.Divider(height=1, color=BORDER_COLOR),
-                    target_pane,
-                ],
-                spacing=0,
-                expand=True,
-            )
+            ft.Column([source_pane, pane_divider, target_pane], spacing=0, expand=True)
             if is_mobile
-            else ft.Row(
-                [
-                    source_pane,
-                    ft.VerticalDivider(width=1, color=BORDER_COLOR),
-                    target_pane,
-                ],
-                spacing=0,
-                expand=True,
-            )
+            else ft.Row([source_pane, pane_divider, target_pane], spacing=0, expand=True)
         ),
     )
 
+    # --- 主题切换 ---
+    def apply_theme():
+        page.theme_mode = ft.ThemeMode.DARK if is_dark else ft.ThemeMode.LIGHT
+        page.bgcolor = palette["bg"]
+        app_icon.color = palette["primary"]
+        app_title.color = palette["text"]
+        version_text.color = palette["muted"]
+        version_badge.bgcolor = palette["divider"]
+        source_label.color = palette["primary"]
+        selected_file_text.color = palette["primary"]
+        tone_desc_text.color = palette["muted"]
+        char_count_text.color = palette["muted"]
+        status_text.color = palette["muted"]
+        history_icon.color = palette["muted"]
+        history_count_text.color = palette["text"]
+        input_field.color = palette["text"]
+        output_field.color = palette["primary"]
+        tone_dropdown.color = palette["primary"]
+        tone_dropdown.text_style = ft.TextStyle(weight=ft.FontWeight.W_600, color=palette["primary"])
+        translate_button.bgcolor = palette["primary"]
+        source_divider.color = palette["divider"]
+        target_divider.color = palette["divider"]
+        pane_divider.color = palette["border"]
+        translation_card.bgcolor = palette["surface"]
+        translation_card.border = ft.Border.all(1, palette["border"])
+        history_search_field.border_color = palette["border"]
+        for btn in (upload_button, clear_button, copy_button, save_button, theme_button):
+            btn.icon_color = palette["muted"]
+        speak_button.icon_color = palette["muted"] if tts_enabled else palette["disabled"]
+        theme_button.icon = ft.Icons.LIGHT_MODE if is_dark else ft.Icons.DARK_MODE
+        theme_button.tooltip = "切换浅色模式" if is_dark else "切换深色模式"
+        refresh_history()
+        page.update()
+
+    def toggle_theme_click(e):
+        nonlocal is_dark, palette
+        is_dark = not is_dark
+        palette = dict(DARK_PALETTE if is_dark else LIGHT_PALETTE)
+        apply_theme()
+
+    theme_button = ft.IconButton(
+        icon=ft.Icons.DARK_MODE,
+        icon_color=palette["muted"],
+        tooltip="切换深色模式",
+        on_click=toggle_theme_click,
+    )
+
+    # --- 快捷键 Ctrl+Enter 翻译 ---
+    def on_keyboard(e: ft.KeyboardEvent):
+        if e.ctrl and e.key == "Enter":
+            translate_click()
+
+    page.on_keyboard_event = on_keyboard
+
     header = ft.Row(
         [
-            ft.Icon(ft.Icons.TRANSLATE, color=PRIMARY_COLOR, size=28),
-            ft.Text("Aminoac 翻译", size=22, weight=ft.FontWeight.W_500, color=TEXT_COLOR),
-            ft.Container(
-                content=ft.Text("Flet V2.3", size=11, color=MUTED_TEXT_COLOR),
-                bgcolor=DIVIDER_COLOR,
-                border_radius=4,
-                padding=ft.Padding.symmetric(horizontal=6, vertical=2),
-            ),
+            app_icon,
+            app_title,
+            version_badge,
+            ft.Container(expand=True),
+            dict_count_badge,
+            theme_button,
         ],
-        spacing=10,
+        spacing=8,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
     history_header = ft.Row(
         [
-            ft.Icon(ft.Icons.HISTORY, size=18, color=MUTED_TEXT_COLOR),
+            history_icon,
             history_count_text,
             ft.Container(expand=True),
+            history_search_field,
             ft.TextButton(
-                content="清空历史",
+                content="清空",
                 icon=ft.Icons.DELETE_OUTLINE,
                 on_click=clear_history_click,
             ),
