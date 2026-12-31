@@ -2,6 +2,7 @@
 import asyncio
 import ctypes
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -98,6 +99,34 @@ _ENGLISH_VOICE_KEYWORDS = (
 )
 
 
+_US_ENGLISH_VOICE_KEYWORDS = (
+    "en-us",
+    "en_us",
+    "united states",
+    "zira",
+    "david",
+    "mark",
+)
+
+
+def _is_us_english_voice(voice) -> bool:
+    """识别美式英语（en-US）语音，SAPI5 <pron> 音素表依赖 en-US 音素集。"""
+    name = (getattr(voice, "name", "") or "").lower()
+    vid = (getattr(voice, "id", "") or "").lower()
+    if any(kw in name or kw in vid for kw in _US_ENGLISH_VOICE_KEYWORDS):
+        return True
+    languages = getattr(voice, "languages", None) or []
+    for lang in languages:
+        lang_str = (
+            lang.decode("utf-8", errors="ignore").lower()
+            if isinstance(lang, bytes)
+            else str(lang).lower()
+        )
+        if "en-us" in lang_str or "en_us" in lang_str:
+            return True
+    return False
+
+
 def _is_english_voice(voice) -> bool:
     """识别 Windows 与 macOS 上的常见英文 TTS 语音（用于撒罗耶语 SAPI5 音素朗读）。"""
     name = (getattr(voice, "name", "") or "").lower()
@@ -189,11 +218,16 @@ def init_tts_engine(voice_id: str = None, rate: int = 160, prefer_english: bool 
         selected_id = None
         voices = engine.getProperty("voices") or []
         if prefer_english:
-            # 撒罗耶语 SAPI5 音素朗读需要英文音素表；仅当用户显式选择了非中文语音时保留其选择
+            # 撒罗耶语 SAPI5 <pron> 音素表依赖美式英语（en-US）；优先 en-US，其次其他英语语音
             if voice_id:
                 chosen = next((v for v in voices if v.id == voice_id), None)
                 if chosen and _is_english_voice(chosen):
                     selected_id = chosen.id
+            if not selected_id:
+                for voice in voices:
+                    if _is_us_english_voice(voice):
+                        selected_id = voice.id
+                        break
             if not selected_id:
                 for voice in voices:
                     if _is_english_voice(voice):
@@ -215,12 +249,38 @@ def init_tts_engine(voice_id: str = None, rate: int = 160, prefer_english: bool 
         return None
 
 
+_SAPI_PRON_RE = re.compile(r'<pron\s+sym="([^"]+)"\s*/?>', re.IGNORECASE)
+_XML_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _sapi_xml_to_fallback_text(text: str) -> str:
+    """将 SAPI5 XML（含 <pron sym="...">）降级为可供任意语音朗读的纯文本。"""
+    if not text or "<" not in text:
+        return ""
+
+    def _pron_to_word(match):
+        sym = match.group(1)
+        # 去掉连字符与重音数字，将音素拼成可读近似词
+        cleaned = re.sub(r"[-0-9]", "", sym)
+        parts = [p for p in cleaned.split() if p]
+        return "".join(parts)
+
+    plain = _SAPI_PRON_RE.sub(_pron_to_word, text)
+    plain = _XML_TAG_RE.sub(" ", plain)
+    return re.sub(r"\s+", " ", plain).strip()
+
+
 def _load_audio_segment(audio_path: str):
-    """from_file 兼容 macOS pyttsx3 (nsss) 可能输出的 AIFF 格式，失败时回退 from_wav。"""
-    try:
-        return AudioSegment.from_file(audio_path)
-    except Exception:
-        return AudioSegment.from_wav(audio_path)
+    """安全读取音频并显式关闭文件句柄，兼容 WAV 与 macOS AIFF。"""
+    ext = os.path.splitext(audio_path)[1].lower().lstrip(".")
+    if ext == "wav":
+        try:
+            with open(audio_path, "rb") as f:
+                return AudioSegment.from_wav(f)
+        except Exception:
+            pass
+    with open(audio_path, "rb") as f:
+        return AudioSegment.from_file(f, format=ext or None)
 
 
 def _write_pcm_wav(output_path: str, audio_segment):
@@ -270,14 +330,24 @@ def _play_wav_with_fallback(abs_path: str, audio_segment):
     raise RuntimeError(f"无法播放音频，最后的错误: {last_exc}")
 
 
-def _wait_for_file(path: str, timeout: float = 5.0, interval: float = 0.1):
+def _wait_for_file(path: str, timeout: float = 5.0, interval: float = 0.1, min_size: int = 1):
     elapsed = 0.0
     while elapsed < timeout:
-        if os.path.exists(path) and os.path.getsize(path) > 0:
+        if os.path.exists(path) and os.path.getsize(path) >= min_size:
             return True
         time.sleep(interval)
         elapsed += interval
-    return os.path.exists(path) and os.path.getsize(path) > 0
+    return os.path.exists(path) and os.path.getsize(path) >= min_size
+
+
+def _has_real_audio(path: str) -> bool:
+    """检查生成的音频文件是否包含真实音频帧（过滤 44 字节空 WAV 头）。"""
+    if not os.path.exists(path):
+        return False
+    size = os.path.getsize(path)
+    if path.lower().endswith(".wav"):
+        return size > 44
+    return size > 0
 
 
 def synthesize_audio(
@@ -288,8 +358,13 @@ def synthesize_audio(
     reverse: bool = True,
     temp_audio_path: str = None,
     prefer_english: bool = False,
+    fallback_text: str = None,
 ):
-    """合成文本语音并导出为 WAV 文件（可选倒放；prefer_english=True 适配撒罗耶语拟音）。"""
+    """合成文本语音并导出为 WAV 文件（可选倒放；prefer_english=True 适配撒罗耶语拟音）。
+
+    若传入 SAPI5 XML（如含 <pron>）但当前系统语音不支持该音素表（生成 0 字节或 44 字节空 WAV 头），
+    自动回退至 fallback_text 或去标签纯文本重新合成。
+    """
     if not TTS_AVAILABLE or AudioSegment is None:
         raise RuntimeError("当前平台/环境未安装语音依赖，暂不支持语音合成")
     if not text or not text.strip():
@@ -304,28 +379,88 @@ def synthesize_audio(
         else:
             os.makedirs(os.path.dirname(os.path.abspath(src_path)), exist_ok=True)
 
+        min_bytes = 45 if src_path.lower().endswith(".wav") else 1
+
+        def _reset_pyttsx3_cache():
+            cache = getattr(pyttsx3, "_activeEngines", None)
+            if cache is not None:
+                try:
+                    cache.clear()
+                except Exception:
+                    pass
+
+        def _render_once(payload: str, target_wav: str, eng):
+            if os.path.exists(target_wav):
+                try:
+                    os.remove(target_wav)
+                except OSError:
+                    pass
+            try:
+                eng.save_to_file(payload, target_wav)
+                eng.runAndWait()
+            except Exception:
+                return None
+            if not _wait_for_file(target_wav, timeout=3.0, min_size=min_bytes):
+                return None
+            if not _has_real_audio(target_wav):
+                return None
+            seg = _load_audio_segment(target_wav)
+            return seg if len(seg) > 0 else None
+
+        fb_path = None
         try:
             engine = init_tts_engine(
                 voice_id=voice_id, rate=rate, prefer_english=prefer_english
             )
             if not engine:
                 raise RuntimeError("语音引擎初始化失败")
-            engine.save_to_file(text, src_path)
-            engine.runAndWait()
 
-            if not _wait_for_file(src_path):
-                raise FileNotFoundError(f"音频文件未生成或为空: {src_path}")
+            # 若包含 SAPI5 <pron> 美式音素标签，但当前所选语音非美式英语（en-US），直接走纯文本降级避免 COM 异常锁文件
+            fb_candidate = (fallback_text or "").strip() or _sapi_xml_to_fallback_text(text)
+            active_voice_id = ""
+            try:
+                active_voice_id = str(engine.getProperty("voice") or "")
+            except Exception:
+                pass
+            active_voice_obj = None
+            try:
+                active_voice_obj = next(
+                    (v for v in (engine.getProperty("voices") or []) if v.id == active_voice_id),
+                    None,
+                )
+            except Exception:
+                pass
 
-            audio = _load_audio_segment(src_path)
+            use_xml = True
+            if "<pron" in text.lower() and fb_candidate:
+                if active_voice_obj is not None and not _is_us_english_voice(active_voice_obj):
+                    use_xml = False
+
+            audio = _render_once(text if use_xml else fb_candidate, src_path, engine)
+            if audio is None and use_xml and fb_candidate and fb_candidate != text.strip():
+                # pyttsx3 SAPI5 在 Speak 异常时会遗留未关闭的 SPFileStream 并污染引擎实例，重试前重建引擎与新临时文件
+                _reset_pyttsx3_cache()
+                fd_fb, fb_path = tempfile.mkstemp(prefix="aminoac_tts_fb_", suffix=".wav")
+                os.close(fd_fb)
+                retry_engine = init_tts_engine(
+                    voice_id=voice_id, rate=rate, prefer_english=prefer_english
+                )
+                if retry_engine:
+                    audio = _render_once(fb_candidate, fb_path, retry_engine)
+
+            if audio is None:
+                raise RuntimeError(f"系统 SAPI5 语音引擎未输出有效音频（可能缺少可用语音包）: {src_path}")
+
             final_audio = audio.reverse() if reverse else audio
             _write_pcm_wav(output_path, final_audio)
             return output_path, final_audio
         finally:
-            if src_path and os.path.exists(src_path):
-                try:
-                    os.remove(src_path)
-                except OSError:
-                    pass
+            for p in (src_path, fb_path):
+                if p and os.path.exists(p):
+                    try:
+                        os.remove(p)
+                    except OSError:
+                        pass
 
     return _with_com(_run)
 
@@ -377,6 +512,7 @@ def speak_text_in_thread(
     rate: int = 160,
     reverse: bool = True,
     prefer_english: bool = False,
+    fallback_text: str = None,
 ):
     """在独立线程中安全初始化 COM/TTS 并播放（适配 Windows 多线程）。"""
     if not TTS_AVAILABLE:
@@ -395,6 +531,7 @@ def speak_text_in_thread(
             reverse=reverse,
             temp_audio_path=temp_audio_path,
             prefer_english=prefer_english,
+            fallback_text=fallback_text,
         )
         _play_wav_with_fallback(os.path.abspath(out_audio_path), final_audio)
     finally:
@@ -514,11 +651,8 @@ def speak_saloye_neural_or_fallback(
                 except OSError:
                     pass
 
-    payload = (
-        saloye_to_sapi_xml(saloye_text)
-        if sys.platform == "win32"
-        else saloye_to_speech_text(saloye_text)
-    )
+    plain_fallback = saloye_to_speech_text(saloye_text)
+    payload = saloye_to_sapi_xml(saloye_text) if sys.platform == "win32" else plain_fallback
     speak_text_in_thread(
         payload,
         temp_audio_path,
@@ -527,5 +661,6 @@ def speak_saloye_neural_or_fallback(
         rate=rate,
         reverse=False,
         prefer_english=True,
+        fallback_text=plain_fallback,
     )
     return "offline_sapi"

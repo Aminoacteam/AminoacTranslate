@@ -8,6 +8,7 @@ python-docx==1.1.0          # Word 文档处理
 charset-normalizer>=3.3.0   # 文本编码自动探测
 
 # 语音与音频（桌面端 / Windows）
+edge-tts>=6.1.0             # 微软神经语音（撒罗耶语丝路语音）
 pyttsx3==2.90               # 文本转语音引擎
 pydub==0.25.1               # 音频处理库
 playsound==1.2.2            # 音频播放回退（与 Windows 兼容性较好）

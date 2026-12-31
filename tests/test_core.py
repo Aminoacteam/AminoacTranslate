@@ -792,13 +792,24 @@ class TestSaloye(unittest.TestCase):
 
     def test_saloye_sapi_xml_and_speech_text(self):
         from types import SimpleNamespace
-        from core.audio import TTS_AVAILABLE, _is_english_voice, synthesize_audio
+        from core.audio import (
+            TTS_AVAILABLE,
+            _is_english_voice,
+            _is_us_english_voice,
+            _sapi_xml_to_fallback_text,
+            synthesize_audio,
+        )
         from core.saloye import saloye_to_sapi_xml, saloye_to_speech_text
 
         xml = saloye_to_sapi_xml("Hoikim, Shahr zi Tagh eh Hav")
         self.assertIn('<pron sym="h oy - k iy 1 m"/>', xml)
         self.assertIn('<pron sym="sh aa r"/>', xml)
         self.assertIn('<silence msec="140"/>', xml)
+        # SAPI XML 自动降级纯文本应剥离标签并保留可读发音
+        fb_auto = _sapi_xml_to_fallback_text(xml)
+        self.assertTrue(fb_auto)
+        self.assertNotIn("<", fb_auto)
+        self.assertIn("hoykiym", fb_auto)
 
         # 含喉塞音 ' 的词应插入短停顿气口；多行与虚词/句尾应带韵律标签
         glottal_xml = saloye_to_sapi_xml("Ngech'ur")
@@ -825,12 +836,26 @@ class TestSaloye(unittest.TestCase):
         self.assertNotIn("[", respell)
 
         self.assertTrue(_is_english_voice(SimpleNamespace(name="Microsoft Zira Desktop - English", languages=[])))
+        self.assertTrue(_is_us_english_voice(SimpleNamespace(name="Microsoft Zira Desktop - English (United States)", languages=[])))
+        self.assertFalse(_is_us_english_voice(SimpleNamespace(name="Microsoft Hazel Desktop - English (Great Britain)", languages=[])))
         self.assertFalse(_is_english_voice(SimpleNamespace(name="Microsoft Huihui Desktop - Chinese", languages=[])))
 
         if TTS_AVAILABLE and sys.platform == "win32":
             with tempfile.TemporaryDirectory() as td:
                 out_wav = os.path.join(td, "saloye_test.wav")
-                synthesize_audio(xml, out_wav, rate=160, reverse=False, prefer_english=True)
+                try:
+                    synthesize_audio(
+                        xml,
+                        out_wav,
+                        rate=160,
+                        reverse=False,
+                        prefer_english=True,
+                        fallback_text=respell,
+                    )
+                except RuntimeError as exc:
+                    if os.environ.get("CI"):
+                        self.skipTest(f"无头 Windows CI 环境缺少可用 SAPI5 语音输出: {exc}")
+                    raise
                 self.assertTrue(os.path.exists(out_wav))
                 self.assertGreater(os.path.getsize(out_wav), 1000)
 

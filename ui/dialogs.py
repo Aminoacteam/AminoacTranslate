@@ -1236,11 +1236,8 @@ class TtsDialogController:
                     return
                 if self.audio_backend == "desktop":
                     if saloye_mode:
-                        payload = (
-                            saloye_to_sapi_xml(text)
-                            if sys.platform == "win32"
-                            else saloye_to_speech_text(text)
-                        )
+                        plain_fb = saloye_to_speech_text(text)
+                        payload = saloye_to_sapi_xml(text) if sys.platform == "win32" else plain_fb
                         synthesize_audio(
                             payload,
                             save_path,
@@ -1248,6 +1245,7 @@ class TtsDialogController:
                             rate=self.tts_settings["rate"],
                             reverse=False,
                             prefer_english=True,
+                            fallback_text=plain_fb,
                         )
                     else:
                         synthesize_audio(
