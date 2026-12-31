@@ -559,11 +559,20 @@ class TestCommunityDict(unittest.TestCase):
             _validate_pack_filename,
             load_local_community_index,
             merge_community_dict_entries,
+            normalize_community_entries,
         )
 
         packs = load_local_community_index()
         self.assertGreaterEqual(len(packs), 2)
+        pack_ids = {p["id"] for p in packs}
+        self.assertIn("aminoac", pack_ids)
+        self.assertIn("saloye", pack_ids)
+
         dicts_dir = os.path.join(PROJECT_ROOT, "dicts")
+        # 废弃示例词库已移除
+        self.assertFalse(os.path.exists(os.path.join(dicts_dir, "default.json")))
+        self.assertFalse(os.path.exists(os.path.join(dicts_dir, "common_phrases.json")))
+
         for pack in packs:
             fname = _validate_pack_filename(pack["file"])
             fpath = os.path.join(dicts_dir, fname)
@@ -572,6 +581,9 @@ class TestCommunityDict(unittest.TestCase):
                 data = _json.load(f)
             self.assertIsInstance(data, dict)
             self.assertEqual(len(data), pack["count"])
+            normalized = normalize_community_entries(data)
+            self.assertEqual(len(normalized), pack["count"])
+            self.assertTrue(all(isinstance(v, str) and v for v in normalized.values()))
 
         # 防路径穿越
         for bad in ("../secret.json", "a/b.json", "foo.txt", ""):
@@ -670,6 +682,414 @@ class TestSettingsPersistence(unittest.TestCase):
             loaded = load_settings(path=sp)
             self.assertEqual(loaded["theme_mode"], "light")
             self.assertEqual(loaded["mode"], "to_aminoac")
+
+
+class TestSaloye(unittest.TestCase):
+    def setUp(self):
+        from core.translate import is_saloye_style
+
+        self.saloye_style = next(s for s in TONE_STYLES if is_saloye_style(s))
+
+    def test_saloye_lexicon_numerals_months_and_proper_nouns(self):
+        self.assertEqual(self.saloye_style.name, "撒罗耶语")
+        self.assertEqual(detect_and_translate("海境", self.saloye_style, custom_dict={}), "Hoikim")
+        self.assertEqual(detect_and_translate("布津市", self.saloye_style, custom_dict={}), "Bukinh")
+        self.assertEqual(detect_and_translate("里撒尼", self.saloye_style, custom_dict={}), "Lisamin")
+        self.assertEqual(detect_and_translate("额穆山", self.saloye_style, custom_dict={}), "Tagh Ngemuw")
+        self.assertEqual(detect_and_translate("堡安·伊巴什维格", self.saloye_style, custom_dict={}), "Boan Ibashwig")
+        self.assertEqual(detect_and_translate("术伊", self.saloye_style, custom_dict={}), "Shuyeh")
+        # 阿米诺斯核心词典中的多字及含间隔号专名在合并到 custom_dict 后应能完整命中
+        from core.community_dict import load_aminoac_core_dict
+        am_core = load_aminoac_core_dict()
+        self.assertEqual(
+            detect_and_translate("堡安·伊巴什维格与布津市", TONE_STYLES[2], custom_dict=am_core),
+            "Bukinh uy Boan Ibashwig",
+        )
+        self.assertEqual(detect_and_translate("海境理工大学", self.saloye_style, custom_dict={}), "TUH")
+        self.assertEqual(detect_and_translate("湖神庙", self.saloye_style, custom_dict={}), "Bagh Kol")
+        self.assertEqual(detect_and_translate("1月", self.saloye_style, custom_dict={}), "Yibam")
+        self.assertEqual(detect_and_translate("10月", self.saloye_style, custom_dict={}), "Yehnesh")
+        self.assertEqual(detect_and_translate("万", self.saloye_style, custom_dict={}), "Tuman")
+        self.assertEqual(detect_and_translate("三", self.saloye_style, custom_dict={}), "Som")
+        # 第一通道自动词根构词（中心语前置 / OV；方案A：仅句首与专名大写）
+        self.assertEqual(detect_and_translate("白云", self.saloye_style, custom_dict={}), "Bulut haq")
+        self.assertEqual(detect_and_translate("青山", self.saloye_style, custom_dict={}), "Tagh kok")
+        self.assertEqual(detect_and_translate("红花", self.saloye_style, custom_dict={}), "Gul qizil")
+        self.assertEqual(detect_and_translate("大湖", self.saloye_style, custom_dict={}), "Kol vulugh")
+        self.assertEqual(detect_and_translate("春雨", self.saloye_style, custom_dict={}), "Yaghmur vahar")
+        self.assertEqual(detect_and_translate("古树", self.saloye_style, custom_dict={}), "Yighach kohan")
+        self.assertEqual(detect_and_translate("新书", self.saloye_style, custom_dict={}), "Kitab yangi")
+        self.assertEqual(detect_and_translate("开门", self.saloye_style, custom_dict={}), "Duvar hach")
+        self.assertEqual(detect_and_translate("吃鱼", self.saloye_style, custom_dict={}), "Mahig xur")
+        self.assertEqual(detect_and_translate("古石门", self.saloye_style, custom_dict={}), "Duvar tash kohan")
+        # 非字面/未收录双字词不应被误拆，仍走第二通道归正
+        self.assertEqual(detect_and_translate("花椒", self.saloye_style, custom_dict={}), "Voaj'auh")
+        self.assertEqual(
+            detect_and_translate("572.9 万", self.saloye_style, custom_dict={}, options={"keep_ascii": True}),
+            "Tuman 572.9",
+        )
+        # 自定义词典优先级高于内置撒语词典
+        self.assertEqual(
+            detect_and_translate("海境", self.saloye_style, custom_dict={"海境": "CustomHoikim"}),
+            "CustomHoikim",
+        )
+
+    def test_saloye_orthography_rules_and_ellipsis(self):
+        from core.saloye import pinyin_to_saloye_word
+
+        # -uan 圆唇同化 -> mau-，非 -uan 保留 n
+        self.assertEqual(pinyin_to_saloye_word("正暖")[0], "maun'ngezh")
+        self.assertEqual(pinyin_to_saloye_word("官方")[0], "ngaf'maug")
+        self.assertEqual(pinyin_to_saloye_word("入城")[0], "ngech'ur")
+        self.assertEqual(pinyin_to_saloye_word("暂停")[0], "ngit'naz")
+        self.assertEqual(pinyin_to_saloye_word("降水")[0], "yush'ngaij")
+        # 省略号自动转英文三点 ...
+        out = detect_and_translate("正在展卷……", self.saloye_style, custom_dict={})
+        self.assertIn("...", out)
+        self.assertNotIn("……", out)
+        self.assertIn("Nauj'nazh", out)
+
+    def test_saloye_ipa_and_breakdown(self):
+        from core.saloye import saloye_to_ipa
+
+        self.assertEqual(saloye_to_ipa("Hoikim"), "[hoj.ˈkim]")
+        self.assertEqual(saloye_to_ipa("Aminoac"), "[a.mi.ˈno.aʃ]")
+        self.assertEqual(saloye_to_ipa("Bagh Kol"), "[baɣ kol]")
+        self.assertEqual(saloye_to_ipa("Ngozh'ey'naf"), "[ŋodʒ.ʔejʔ.ˈnaf]")
+        self.assertEqual(saloye_to_ipa("maun'ngezh"), "[mawnʔ.ˈŋedʒ]")
+
+        rows = translate_breakdown("在湖神庙喝蜜茶", self.saloye_style, custom_dict={})
+        by_word = {r["word"]: r for r in rows}
+        self.assertEqual(by_word["湖神庙"]["result"], "Bagh Kol")
+        self.assertEqual(by_word["湖神庙"]["source"], "sl_op")
+        self.assertEqual(by_word["湖神庙"]["pinyin"], "[baɣ kol]")
+        self.assertEqual(by_word["喝"]["result"], "yich")
+        self.assertEqual(by_word["蜜茶"]["result"], "chay mir")
+
+        md = format_breakdown(rows, fmt="md")
+        self.assertIn("古波斯", md)
+        self.assertIn("古突厥", md)
+
+    def test_saloye_reverse_and_batch_suffix(self):
+        restored = reverse_aminoac_to_pinyin(
+            "Chay Yich Bagh Kol yiaz", self.saloye_style, custom_dict={}
+        )
+        self.assertIn("湖神庙", restored)
+        self.assertIn("茶", restored)
+        self.assertIn("喝", restored)
+
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "note.txt")
+            out_dir = os.path.join(td, "out")
+            with open(src, "w", encoding="utf-8") as f:
+                f.write("海境与术伊\n")
+            summary = batch_translate_files([src], out_dir, self.saloye_style, custom_dict={})
+            self.assertEqual(len(summary["succeeded"]), 1)
+            dst = summary["succeeded"][0][1]
+            self.assertTrue(os.path.basename(dst).endswith("_saloye.txt"))
+            with open(dst, "r", encoding="utf-8") as f:
+                self.assertEqual(f.read().strip(), "Shuyeh eh Hoikim")
+
+    def test_saloye_sapi_xml_and_speech_text(self):
+        from types import SimpleNamespace
+        from core.audio import TTS_AVAILABLE, _is_english_voice, synthesize_audio
+        from core.saloye import saloye_to_sapi_xml, saloye_to_speech_text
+
+        xml = saloye_to_sapi_xml("Hoikim, Shahr zi Tagh eh Hav")
+        self.assertIn('<pron sym="h oy - k iy 1 m"/>', xml)
+        self.assertIn('<pron sym="sh aa r"/>', xml)
+        self.assertIn('<silence msec="140"/>', xml)
+
+        # 含喉塞音 ' 的词应插入短停顿气口；多行与虚词/句尾应带韵律标签
+        glottal_xml = saloye_to_sapi_xml("Ngech'ur")
+        self.assertIn('<silence msec="40"/>', glottal_xml)
+        prosody_xml = saloye_to_sapi_xml("Baliq Hoikim, Bum zi Hatar.\nTagh Qar Tarik kar.")
+        self.assertIn('<rate absspeed="+1"><volume level="82">', prosody_xml)
+        self.assertIn('<pitch absmiddle="-2">', prosody_xml)
+        self.assertIn('<silence msec="460"/>', prosody_xml)
+
+        # 丝路神经语音正字法适配（乌兹别克 / 土耳其）
+        from core.saloye import saloye_to_neural_text
+
+        uz = saloye_to_neural_text("Aminoac, Tagh Yibash eh Ngazh'ij.", voice="uz-UZ-SardorNeural")
+        self.assertIn("Aminoash", uz)
+        self.assertIn("Tagʻ", uz)
+        self.assertIn("Ngajʼich", uz)
+        tr = saloye_to_neural_text("Shahr zi Qum eh Chay.", voice="tr-TR-AhmetNeural")
+        self.assertIn("Şahr", tr)
+        self.assertIn("Kum", tr)
+        self.assertIn("Çay", tr)
+
+        respell = saloye_to_speech_text("Hoikim Bagh Kol")
+        self.assertTrue(respell)
+        self.assertNotIn("[", respell)
+
+        self.assertTrue(_is_english_voice(SimpleNamespace(name="Microsoft Zira Desktop - English", languages=[])))
+        self.assertFalse(_is_english_voice(SimpleNamespace(name="Microsoft Huihui Desktop - Chinese", languages=[])))
+
+        if TTS_AVAILABLE and sys.platform == "win32":
+            with tempfile.TemporaryDirectory() as td:
+                out_wav = os.path.join(td, "saloye_test.wav")
+                synthesize_audio(xml, out_wav, rate=160, reverse=False, prefer_english=True)
+                self.assertTrue(os.path.exists(out_wav))
+                self.assertGreater(os.path.getsize(out_wav), 1000)
+
+    def test_aminoac_saloye_direct_bridge_and_lang_settings(self):
+        from core.saloye import aminoac_to_saloye, saloye_to_aminoac
+
+        # 阿米诺斯语 -> 撒罗耶语
+        self.assertEqual(aminoac_to_saloye("Haimgim uy Ibash"), "Hoikim eh Yibash")
+        self.assertEqual(aminoac_to_saloye("Gnahzij…"), "Ngazh'ij…")
+        self.assertEqual(aminoac_to_saloye("Gnohzeynaf……"), "Ngozh'ey'naf...")
+
+        # 撒罗耶语 -> 阿米诺斯语（支持三种声调）
+        am_plain = saloye_to_aminoac("Hoikim eh Shuyeh", TONE_STYLES[2], custom_dict={})
+        self.assertTrue(am_plain)
+        am_tone = saloye_to_aminoac("Yeyezh som", TONE_STYLES[0], custom_dict={})
+        self.assertIn("nās", am_tone.lower())
+
+        # 语言对偏好持久化与旧配置迁移
+        with tempfile.TemporaryDirectory() as td:
+            sp = os.path.join(td, "lang_settings.json")
+            save_settings(
+                {
+                    "source_lang": "zh",
+                    "target_lang": "sl",
+                    "tone_style": "无声调",
+                },
+                path=sp,
+            )
+            loaded = load_settings(path=sp)
+            self.assertEqual(loaded["source_lang"], "zh")
+            self.assertEqual(loaded["target_lang"], "sl")
+
+            # 旧版仅存 tone_style="撒罗耶语" 自动迁移为 target_lang="sl"
+            sp_old = os.path.join(td, "old_settings.json")
+            save_settings({"tone_style": "撒罗耶语", "mode": "to_aminoac"}, path=sp_old)
+            migrated = load_settings(path=sp_old)
+            self.assertEqual(migrated["source_lang"], "zh")
+            self.assertEqual(migrated["target_lang"], "sl")
+            self.assertEqual(migrated["tone_style"], "无声调")
+
+
+    def test_saloye_clause_order_punctuation_and_long_chunk_subsplit(self):
+        # 1. 多分句/多句文本应保持句序与分句顺序，仅在分句内 OVS 倒序，并转为半角标点
+        poem = "黑云压城城欲摧，甲光向日金鳞开。角声满天秋色里，塞上燕脂凝夜紫。"
+        out = detect_and_translate(poem, self.saloye_style, custom_dict={})
+        self.assertNotIn("，", out)
+        self.assertNotIn("。", out)
+        sents = [s.strip() for s in out.split(".") if s.strip()]
+        self.assertEqual(len(sents), 2)
+        # 第一句仍在前面，且拆出 黑云(bulut qara)、城(baliq)、开(hach)、金(daran)、日(kun)
+        self.assertIn("bulut qara", sents[0])
+        self.assertIn("baliq", sents[0])
+        self.assertIn("hach nil daran", sents[0])
+        self.assertIn("kun", sents[0])
+        # 第二句仍在后面
+        self.assertIn("yiz", sents[1].lower())
+
+        # 2. 逆向还原同样保持句序与分句顺序
+        rev = reverse_aminoac_to_pinyin(out, self.saloye_style, custom_dict={})
+        rev_sents = [s.strip() for s in rev.split(".") if s.strip()]
+        self.assertEqual(len(rev_sents), 2)
+        self.assertIn("日", rev_sents[0])
+        self.assertIn("紫", rev_sents[1])
+
+        # 3. 否定词/大数双字短语细拆、暗->tarik 同音回避、b/h/y+ng 撇号分音及 Batch 1/2 构词
+        from core.saloye import pinyin_to_saloye_word
+
+        self.assertEqual(pinyin_to_saloye_word("青海")[0], "yiah'ngiq")
+        self.assertEqual(pinyin_to_saloye_word("凝夜")[0], "yey'ngin")
+
+        poem2 = "青海长云暗雪山，孤城遥望玉门关。黄沙百战穿金甲，不破楼兰终不还。"
+        out2 = detect_and_translate(poem2, self.saloye_style, custom_dict={})
+        self.assertIn("tarik", out2)
+        self.assertIn("darya kok", out2)
+        self.assertIn("baliq tanha", out2)
+        self.assertIn("qum sarigh", out2)
+        self.assertIn("Zirih daran", out2)
+        self.assertIn("ven", out2)
+        self.assertIn("jang bak", out2)
+        self.assertIn("na", out2)
+        self.assertNotIn("vubngozh", out2)
+        self.assertNotIn("vop'ub", out2)
+
+    def test_saloye_json_dynamic_loading(self):
+        import json as _json
+        from core.saloye import SALOYE_LEXICON, get_saloye_dict_path, load_saloye_lexicon
+
+        dict_path = get_saloye_dict_path()
+        self.assertTrue(os.path.exists(dict_path))
+        self.assertGreaterEqual(len(SALOYE_LEXICON), 350)
+        self.assertEqual(SALOYE_LEXICON["阿米诺斯"], ("Aminoac", "sl_loan", "[a.mi.ˈno.aʃ]"))
+
+        # 同时兼容结构化词条（含省略 ipa 自动生成）与简写词条
+        with tempfile.TemporaryDirectory() as td:
+            sample_path = os.path.join(td, "custom_saloye.json")
+            with open(sample_path, "w", encoding="utf-8") as f:
+                _json.dump(
+                    {
+                        "海境": {"sl": "Hoikim", "source": "sl_loan", "ipa": "[hoj.ˈkim]"},
+                        "自拟词": {"sl": "Ngech'ur", "source": "sl_mc"},
+                        "简写词": "Maun'ngezh",
+                    },
+                    f,
+                    ensure_ascii=False,
+                )
+            loaded = load_saloye_lexicon(sample_path)
+            self.assertEqual(loaded["海境"], ("Hoikim", "sl_loan", "[hoj.ˈkim]"))
+            self.assertEqual(loaded["自拟词"][0], "Ngech'ur")
+            self.assertEqual(loaded["自拟词"][1], "sl_mc")
+            self.assertTrue(loaded["自拟词"][2].startswith("["))
+            self.assertEqual(loaded["简写词"], ("Maun'ngezh", "sl_lex", "[mawnʔ.ˈŋedʒ]"))
+
+
+    def test_saloye_pos_and_derivation_helpers(self):
+        import json as _json
+        from core.saloye import (
+            SALOYE_POS_LABELS,
+            SALOYE_POS_LOOKUP,
+            derive_saloye_form,
+            get_saloye_dict_path,
+            get_saloye_pos,
+        )
+
+        with open(get_saloye_dict_path(), "r", encoding="utf-8") as f:
+            raw = _json.load(f)
+        self.assertEqual(len(SALOYE_POS_LOOKUP), len(raw))
+        for k, entry in raw.items():
+            self.assertIn(entry.get("pos"), SALOYE_POS_LABELS, k)
+
+        self.assertEqual(get_saloye_pos("海境"), "prop")
+        self.assertEqual(get_saloye_pos("暗"), "adj")
+        self.assertEqual(get_saloye_pos("破"), "v")
+        self.assertEqual(get_saloye_pos("他"), "pron")
+        self.assertEqual(get_saloye_pos("上"), "part")
+        self.assertEqual(get_saloye_pos("三"), "num")
+
+        self.assertEqual(derive_saloye_form("Baliq", "plural"), "Baliqlar")
+        self.assertEqual(derive_saloye_form("Jang", "agent"), "Jangpa")
+        self.assertEqual(derive_saloye_form("Tarik", "abstract"), "Tariki")
+        self.assertEqual(derive_saloye_form("Tanha", "abstract"), "Tanhayi")
+        self.assertEqual(derive_saloye_form("Qar", "adj"), "Qarig")
+        self.assertEqual(derive_saloye_form("Saloye", "adj"), "Saloyig")
+        self.assertEqual(derive_saloye_form("Kitab", "place"), "Kitab'xan")
+        self.assertEqual(derive_saloye_form("Tarik", "causative"), "Tarik kar")
+        self.assertEqual(derive_saloye_form("Tinch", "adverb"), "Tinch la")
+
+    def test_saloye_pos_aware_syntax_and_dict_crud(self):
+        from core.community_dict import load_aminoac_core_dict, save_aminoac_core_dict
+        from core.saloye import delete_saloye_lexicon_entry, load_saloye_lexicon, save_saloye_lexicon_entry
+
+        # 1. POS 轻句法：在/于+NP+方位后置词、Adj+地+V、V+了/已+V+了、N+们(-lar)、使+Adj(kar)、NP+方位
+        self.assertEqual(
+            detect_and_translate("在山上喝茶", self.saloye_style, custom_dict={}),
+            "Chay yich tagh steng yiaz",
+        )
+        self.assertEqual(
+            detect_and_translate("在古城里读书", self.saloye_style, custom_dict={}),
+            "Kitab voqu baliq nang yiaz",
+        )
+        self.assertEqual(
+            detect_and_translate("静静地看", self.saloye_style, custom_dict={}),
+            "Tinch la kor",
+        )
+        self.assertEqual(
+            detect_and_translate("孤独地走", self.saloye_style, custom_dict={}),
+            "Tanha la yori",
+        )
+        self.assertEqual(
+            detect_and_translate("他已经去了", self.saloye_style, custom_dict={}),
+            "Dro zin vo",
+        )
+        self.assertEqual(
+            detect_and_translate("游客们来了", self.saloye_style, custom_dict={}),
+            "Kel zin qonuqlar",
+        )
+        self.assertEqual(
+            detect_and_translate("学者们在书院里读书", self.saloye_style, custom_dict={}),
+            "Kitab voqu madrasa nang yiaz bilgalar",
+        )
+        self.assertEqual(
+            detect_and_translate("使昏暗", self.saloye_style, custom_dict={}),
+            "Tarik kar",
+        )
+        self.assertEqual(
+            detect_and_translate("塞上", self.saloye_style, custom_dict={}),
+            "Qala steng",
+        )
+        # 英文句号保持句末，且纯拉丁/撒语粘贴到中->撒时不倒乱词序和标点
+        self.assertEqual(
+            detect_and_translate("Dipi Aglix, Shah Saloyig.", self.saloye_style, custom_dict={}),
+            "Dipi Aglix, Shah Saloyig.",
+        )
+        self.assertEqual(
+            detect_and_translate("海境与术伊.", self.saloye_style, custom_dict={}),
+            "Shuyeh eh Hoikim.",
+        )
+        self.assertEqual(
+            detect_and_translate("去圣索菲亚.", self.saloye_style, custom_dict={}),
+            "St. Sophia dro.",
+        )
+        # 时间冒号 08:30–21:00 不应被拆作分句标点，温度/数字区间/编号/扩展名不应被倒序或误大写
+        time_out = detect_and_translate("08:30–21:00 开放", self.saloye_style, custom_dict={})
+        self.assertIn("08:30", time_out)
+        self.assertIn("21:00", time_out)
+        self.assertIn("14–22°C", detect_and_translate("晴朗（14–22°C）", self.saloye_style, custom_dict={}))
+        self.assertIn("EXV-T01", detect_and_translate("EXV-T01 模型", self.saloye_style, custom_dict={}))
+        self.assertIn("2–3", detect_and_translate("2–3 小时", self.saloye_style, custom_dict={}))
+        self.assertIn(".txt", detect_and_translate("导出 .txt 档案", self.saloye_style, custom_dict={}))
+        # 非字面复合词不应误拆为字面词根（周边!=hafta kanar、中心!=sning ngozh、青年!=sard kok、非遗!=na）
+        self.assertNotIn("hafta", detect_and_translate("周边书铺", self.saloye_style, custom_dict={}))
+        self.assertNotIn("sning", detect_and_translate("中心广场", self.saloye_style, custom_dict={}))
+        self.assertNotIn("sard kok", detect_and_translate("青年艺术", self.saloye_style, custom_dict={}))
+        self.assertNotIn("na", detect_and_translate("非遗木偶", self.saloye_style, custom_dict={}).split())
+        # 撒罗耶语 -> 中文：派生词识别（-ig / -lar / -pa）与 SOV/OVS 句法还原
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Dipi Aglix, Shah Saloyig.", self.saloye_style, custom_dict={}),
+            "阿格里希典志, 撒罗耶的王.",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Hagar Jangpa Kel Xah, De Hargiz Na Buz.", self.saloye_style, custom_dict={}),
+            "若 战士 将来, 它 终不破.",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Tash Steng Dipi Biti, Sard Hazar Dran Xah.", self.saloye_style, custom_dict={}),
+            "石上 写 典志, 将思 千年.",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Kitab Voqu Madrasa Nang yiaz Bilgalar", self.saloye_style, custom_dict={}),
+            "学者们 在书院里 读书",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Nerlar Aminoac, Hatar ngoc Kel Zin.", self.saloye_style, custom_dict={}),
+            "阿米诺斯人们, 从火 已来.",
+        )
+
+        # 2. 逐词对照携带 pos 与 pos_label
+        rows = translate_breakdown("暗山", self.saloye_style, custom_dict={})
+        self.assertTrue(rows)
+        rows_single = translate_breakdown("暗与破", self.saloye_style, custom_dict={})
+        by_w = {r["word"]: r for r in rows_single}
+        self.assertEqual(by_w["暗"]["pos"], "adj")
+        self.assertEqual(by_w["暗"]["pos_label"], "形容词")
+        self.assertEqual(by_w["破"]["pos"], "v")
+        self.assertEqual(by_w["破"]["pos_label"], "动词")
+
+        # 3. 撒语/阿语本地核心 JSON 词典读写增删
+        with tempfile.TemporaryDirectory() as td:
+            sl_tmp = os.path.join(td, "saloye_tmp.json")
+            entry = save_saloye_lexicon_entry("新测试", "Yangi", source="sl_ot", pos="adj", file_path=sl_tmp)
+            self.assertEqual(entry["sl"], "Yangi")
+            self.assertEqual(entry["pos"], "adj")
+            self.assertIn("新测试", load_saloye_lexicon(sl_tmp))
+            self.assertTrue(delete_saloye_lexicon_entry("新测试", file_path=sl_tmp))
+            self.assertNotIn("新测试", load_saloye_lexicon(sl_tmp))
+
+            am_tmp = os.path.join(td, "aminoac_tmp.json")
+            saved_am = save_aminoac_core_dict({"测试": "Ihssec"}, file_path=am_tmp)
+            self.assertEqual(saved_am, {"测试": "Ihssec"})
+            self.assertEqual(load_aminoac_core_dict(am_tmp), {"测试": "Ihssec"})
 
 
 if __name__ == "__main__":

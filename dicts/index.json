@@ -1,20 +1,20 @@
 {
-  "version": 1,
-  "updated_at": "2026-12-23",
+  "version": 2,
+  "updated_at": "2026-12-31",
   "packs": [
     {
-      "id": "default",
-      "name": "默认示例词库",
-      "description": "仓库自带的基础数字直译示例词条",
-      "file": "default.json",
-      "count": 4
+      "id": "aminoac",
+      "name": "阿米诺斯语核心词典",
+      "description": "阿米诺斯语核心专名、官网人名、地名、政权、民族、文化词条与常用表达（布津、海境、伊巴什、术伊、撒罗耶、里撒尼、阿龙帝国等）",
+      "file": "aminoac.json",
+      "count": 331
     },
     {
-      "id": "common_phrases",
-      "name": "常用短语示例包",
-      "description": "含阿米诺斯、问候与致谢等常见示例词条",
-      "file": "common_phrases.json",
-      "count": 5
+      "id": "saloye",
+      "name": "撒罗耶语核心词典",
+      "description": "撒罗耶语（Saloye）历时层累全量词典：含古波斯/古突厥/古藏/汉唐古词/阿拉伯层/官网人名地名与政权专名、数词、十二月神名历及宽式 IPA",
+      "file": "saloye.json",
+      "count": 877
     }
   ]
 }

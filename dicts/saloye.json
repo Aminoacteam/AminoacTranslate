@@ -1,0 +1,5264 @@
+{
+  "零": {
+    "sl": "sifr",
+    "source": "sl_ar",
+    "ipa": "[sifr]",
+    "pos": "num"
+  },
+  "一": {
+    "sl": "yir",
+    "source": "sl_mc",
+    "ipa": "[ir]",
+    "pos": "num"
+  },
+  "二": {
+    "sl": "ni",
+    "source": "sl_mc",
+    "ipa": "[ni]",
+    "pos": "num"
+  },
+  "两": {
+    "sl": "ni",
+    "source": "sl_mc",
+    "ipa": "[ni]",
+    "pos": "num"
+  },
+  "三": {
+    "sl": "som",
+    "source": "sl_mc",
+    "ipa": "[som]",
+    "pos": "num"
+  },
+  "四": {
+    "sl": "si",
+    "source": "sl_mc",
+    "ipa": "[si]",
+    "pos": "num"
+  },
+  "五": {
+    "sl": "ngo",
+    "source": "sl_mc",
+    "ipa": "[ŋo]",
+    "pos": "num"
+  },
+  "六": {
+    "sl": "luk",
+    "source": "sl_mc",
+    "ipa": "[luk]",
+    "pos": "num"
+  },
+  "七": {
+    "sl": "cir",
+    "source": "sl_mc",
+    "ipa": "[tsir]",
+    "pos": "num"
+  },
+  "八": {
+    "sl": "par",
+    "source": "sl_mc",
+    "ipa": "[par]",
+    "pos": "num"
+  },
+  "九": {
+    "sl": "kiu",
+    "source": "sl_mc",
+    "ipa": "[kju]",
+    "pos": "num"
+  },
+  "十": {
+    "sl": "ship",
+    "source": "sl_mc",
+    "ipa": "[ʃip]",
+    "pos": "num"
+  },
+  "十一": {
+    "sl": "ship'yir",
+    "source": "sl_mc",
+    "ipa": "[ʃip.ˈʔir]",
+    "pos": "num"
+  },
+  "十二": {
+    "sl": "ship'ni",
+    "source": "sl_mc",
+    "ipa": "[ʃipʔ.ˈni]",
+    "pos": "num"
+  },
+  "十五": {
+    "sl": "ship'ngo",
+    "source": "sl_mc",
+    "ipa": "[ʃipʔ.ˈŋo]",
+    "pos": "num"
+  },
+  "十八": {
+    "sl": "ship'par",
+    "source": "sl_mc",
+    "ipa": "[ʃipʔ.ˈpar]",
+    "pos": "num"
+  },
+  "二十": {
+    "sl": "ni'ship",
+    "source": "sl_mc",
+    "ipa": "[niʔ.ˈʃip]",
+    "pos": "num"
+  },
+  "三十": {
+    "sl": "som'ship",
+    "source": "sl_mc",
+    "ipa": "[somʔ.ˈʃip]",
+    "pos": "num"
+  },
+  "百": {
+    "sl": "bak",
+    "source": "sl_mc",
+    "ipa": "[bak]",
+    "pos": "num"
+  },
+  "千": {
+    "sl": "ming",
+    "source": "sl_ot",
+    "ipa": "[miŋ]",
+    "pos": "num"
+  },
+  "千年": {
+    "sl": "sard hazar",
+    "source": "sl_op",
+    "ipa": "[sard ha.ˈzar]",
+    "pos": "phr"
+  },
+  "两千年": {
+    "sl": "sard ni hazar",
+    "source": "sl_op",
+    "ipa": "[sard ni ha.ˈzar]",
+    "pos": "phr"
+  },
+  "万": {
+    "sl": "tuman",
+    "source": "sl_ot",
+    "ipa": "[tu.ˈman]",
+    "pos": "num"
+  },
+  "万人": {
+    "sl": "ner tuman",
+    "source": "sl_ot",
+    "ipa": "[ner tu.ˈman]",
+    "pos": "phr"
+  },
+  "第一": {
+    "sl": "yirum",
+    "source": "sl_mc",
+    "ipa": "[i.ˈrum]",
+    "pos": "num"
+  },
+  "第二": {
+    "sl": "niyum",
+    "source": "sl_mc",
+    "ipa": "[ni.ˈjum]",
+    "pos": "num"
+  },
+  "第三": {
+    "sl": "somum",
+    "source": "sl_mc",
+    "ipa": "[so.ˈmum]",
+    "pos": "num"
+  },
+  "第十": {
+    "sl": "shipum",
+    "source": "sl_mc",
+    "ipa": "[ʃi.ˈpum]",
+    "pos": "num"
+  },
+  "半": {
+    "sl": "nem",
+    "source": "sl_op",
+    "ipa": "[nem]",
+    "pos": "num"
+  },
+  "余": {
+    "sl": "hartuq",
+    "source": "sl_ot",
+    "ipa": "[har.ˈtuq]",
+    "pos": "num"
+  },
+  "全部": {
+    "sl": "bar",
+    "source": "sl_ot",
+    "ipa": "[bar]",
+    "pos": "num"
+  },
+  "1月": {
+    "sl": "Yibam",
+    "source": "sl_lex",
+    "ipa": "[i.ˈbam]",
+    "pos": "n"
+  },
+  "01月": {
+    "sl": "Yibam",
+    "source": "sl_lex",
+    "ipa": "[i.ˈbam]",
+    "pos": "n"
+  },
+  "一月": {
+    "sl": "Yibam",
+    "source": "sl_lex",
+    "ipa": "[i.ˈbam]",
+    "pos": "n"
+  },
+  "2月": {
+    "sl": "Haver",
+    "source": "sl_lex",
+    "ipa": "[ha.ˈver]",
+    "pos": "n"
+  },
+  "02月": {
+    "sl": "Haver",
+    "source": "sl_lex",
+    "ipa": "[ha.ˈver]",
+    "pos": "n"
+  },
+  "二月": {
+    "sl": "Haver",
+    "source": "sl_lex",
+    "ipa": "[ha.ˈver]",
+    "pos": "n"
+  },
+  "3月": {
+    "sl": "Hansta",
+    "source": "sl_lex",
+    "ipa": "[han.ˈsta]",
+    "pos": "n"
+  },
+  "03月": {
+    "sl": "Hansta",
+    "source": "sl_lex",
+    "ipa": "[han.ˈsta]",
+    "pos": "n"
+  },
+  "三月": {
+    "sl": "Hansta",
+    "source": "sl_lex",
+    "ipa": "[han.ˈsta]",
+    "pos": "n"
+  },
+  "4月": {
+    "sl": "Panak",
+    "source": "sl_lex",
+    "ipa": "[pa.ˈnak]",
+    "pos": "n"
+  },
+  "04月": {
+    "sl": "Panak",
+    "source": "sl_lex",
+    "ipa": "[pa.ˈnak]",
+    "pos": "n"
+  },
+  "四月": {
+    "sl": "Panak",
+    "source": "sl_lex",
+    "ipa": "[pa.ˈnak]",
+    "pos": "n"
+  },
+  "5月": {
+    "sl": "Bash",
+    "source": "sl_lex",
+    "ipa": "[baʃ]",
+    "pos": "n"
+  },
+  "05月": {
+    "sl": "Bash",
+    "source": "sl_lex",
+    "ipa": "[baʃ]",
+    "pos": "n"
+  },
+  "五月": {
+    "sl": "Bash",
+    "source": "sl_lex",
+    "ipa": "[baʃ]",
+    "pos": "n"
+  },
+  "6月": {
+    "sl": "Nasan",
+    "source": "sl_lex",
+    "ipa": "[na.ˈsan]",
+    "pos": "n"
+  },
+  "06月": {
+    "sl": "Nasan",
+    "source": "sl_lex",
+    "ipa": "[na.ˈsan]",
+    "pos": "n"
+  },
+  "六月": {
+    "sl": "Nasan",
+    "source": "sl_lex",
+    "ipa": "[na.ˈsan]",
+    "pos": "n"
+  },
+  "7月": {
+    "sl": "Hamos",
+    "source": "sl_lex",
+    "ipa": "[ha.ˈmos]",
+    "pos": "n"
+  },
+  "07月": {
+    "sl": "Hamos",
+    "source": "sl_lex",
+    "ipa": "[ha.ˈmos]",
+    "pos": "n"
+  },
+  "七月": {
+    "sl": "Hamos",
+    "source": "sl_lex",
+    "ipa": "[ha.ˈmos]",
+    "pos": "n"
+  },
+  "8月": {
+    "sl": "Votes",
+    "source": "sl_lex",
+    "ipa": "[vo.ˈtes]",
+    "pos": "n"
+  },
+  "08月": {
+    "sl": "Votes",
+    "source": "sl_lex",
+    "ipa": "[vo.ˈtes]",
+    "pos": "n"
+  },
+  "八月": {
+    "sl": "Votes",
+    "source": "sl_lex",
+    "ipa": "[vo.ˈtes]",
+    "pos": "n"
+  },
+  "9月": {
+    "sl": "Habij",
+    "source": "sl_lex",
+    "ipa": "[ha.ˈbitɕ]",
+    "pos": "n"
+  },
+  "09月": {
+    "sl": "Habij",
+    "source": "sl_lex",
+    "ipa": "[ha.ˈbitɕ]",
+    "pos": "n"
+  },
+  "九月": {
+    "sl": "Habij",
+    "source": "sl_lex",
+    "ipa": "[ha.ˈbitɕ]",
+    "pos": "n"
+  },
+  "10月": {
+    "sl": "Yehnesh",
+    "source": "sl_lex",
+    "ipa": "[jeh.ˈneʃ]",
+    "pos": "n"
+  },
+  "十月": {
+    "sl": "Yehnesh",
+    "source": "sl_lex",
+    "ipa": "[jeh.ˈneʃ]",
+    "pos": "n"
+  },
+  "11月": {
+    "sl": "Nizhko",
+    "source": "sl_lex",
+    "ipa": "[nidʒ.ˈko]",
+    "pos": "n"
+  },
+  "十一月": {
+    "sl": "Nizhko",
+    "source": "sl_lex",
+    "ipa": "[nidʒ.ˈko]",
+    "pos": "n"
+  },
+  "12月": {
+    "sl": "Vumah",
+    "source": "sl_lex",
+    "ipa": "[vu.ˈmah]",
+    "pos": "n"
+  },
+  "十二月": {
+    "sl": "Vumah",
+    "source": "sl_lex",
+    "ipa": "[vu.ˈmah]",
+    "pos": "n"
+  },
+  "之": {
+    "sl": "zi",
+    "source": "sl_op",
+    "ipa": "[zi]",
+    "pos": "part"
+  },
+  "的": {
+    "sl": "zi",
+    "source": "sl_op",
+    "ipa": "[zi]",
+    "pos": "part"
+  },
+  "与": {
+    "sl": "eh",
+    "source": "sl_op",
+    "ipa": "[eh]",
+    "pos": "part"
+  },
+  "和": {
+    "sl": "eh",
+    "source": "sl_op",
+    "ipa": "[eh]",
+    "pos": "part"
+  },
+  "或": {
+    "sl": "ouh",
+    "source": "sl_lex",
+    "ipa": "[owh]",
+    "pos": "part"
+  },
+  "昼": {
+    "sl": "ri",
+    "source": "sl_mc",
+    "ipa": "[ri]",
+    "pos": "n"
+  },
+  "暮": {
+    "sl": "hei",
+    "source": "sl_mc",
+    "ipa": "[hej]",
+    "pos": "n"
+  },
+  "夜": {
+    "sl": "ey",
+    "source": "sl_mc",
+    "ipa": "[ej]",
+    "pos": "n"
+  },
+  "小时": {
+    "sl": "hurs",
+    "source": "sl_mc",
+    "ipa": "[hurs]",
+    "pos": "n"
+  },
+  "地标": {
+    "sl": "dimbiu",
+    "source": "sl_mc",
+    "ipa": "[dim.ˈbju]",
+    "pos": "n"
+  },
+  "在": {
+    "sl": "yiaz",
+    "source": "sl_lex",
+    "ipa": "[jaz]",
+    "pos": "part"
+  },
+  "于": {
+    "sl": "yiaz",
+    "source": "sl_lex",
+    "ipa": "[jaz]",
+    "pos": "part"
+  },
+  "从": {
+    "sl": "ngoc",
+    "source": "sl_lex",
+    "ipa": "[ŋots]",
+    "pos": "part"
+  },
+  "自": {
+    "sl": "ngoc",
+    "source": "sl_lex",
+    "ipa": "[ŋots]",
+    "pos": "part"
+  },
+  "至": {
+    "sl": "yizh",
+    "source": "sl_lex",
+    "ipa": "[idʒ]",
+    "pos": "part"
+  },
+  "到": {
+    "sl": "yizh",
+    "source": "sl_lex",
+    "ipa": "[idʒ]",
+    "pos": "part"
+  },
+  "我": {
+    "sl": "men",
+    "source": "sl_ot",
+    "ipa": "[men]",
+    "pos": "pron"
+  },
+  "你": {
+    "sl": "sen",
+    "source": "sl_ot",
+    "ipa": "[sen]",
+    "pos": "pron"
+  },
+  "是": {
+    "sl": "hast",
+    "source": "sl_op",
+    "ipa": "[hast]",
+    "pos": "v"
+  },
+  "有": {
+    "sl": "bar",
+    "source": "sl_ot",
+    "ipa": "[bar]",
+    "pos": "v"
+  },
+  "无": {
+    "sl": "yoq",
+    "source": "sl_ot",
+    "ipa": "[joq]",
+    "pos": "v"
+  },
+  "没有": {
+    "sl": "yoq",
+    "source": "sl_ot",
+    "ipa": "[joq]",
+    "pos": "v"
+  },
+  "不": {
+    "sl": "na",
+    "source": "sl_op",
+    "ipa": "[na]",
+    "pos": "adv"
+  },
+  "非": {
+    "sl": "na",
+    "source": "sl_op",
+    "ipa": "[na]",
+    "pos": "adv"
+  },
+  "勿": {
+    "sl": "ma",
+    "source": "sl_op",
+    "ipa": "[ma]",
+    "pos": "adv"
+  },
+  "请勿": {
+    "sl": "ma",
+    "source": "sl_op",
+    "ipa": "[ma]",
+    "pos": "adv"
+  },
+  "严禁": {
+    "sl": "ma",
+    "source": "sl_op",
+    "ipa": "[ma]",
+    "pos": "adv"
+  },
+  "莫": {
+    "sl": "ma",
+    "source": "sl_op",
+    "ipa": "[ma]",
+    "pos": "adv"
+  },
+  "孤峰": {
+    "sl": "qof",
+    "source": "sl_op",
+    "ipa": "[qof]",
+    "pos": "n"
+  },
+  "峰": {
+    "sl": "qof",
+    "source": "sl_op",
+    "ipa": "[qof]",
+    "pos": "n"
+  },
+  "水域": {
+    "sl": "hav",
+    "source": "sl_op",
+    "ipa": "[hav]",
+    "pos": "n"
+  },
+  "水脉": {
+    "sl": "hav",
+    "source": "sl_op",
+    "ipa": "[hav]",
+    "pos": "n"
+  },
+  "邦": {
+    "sl": "shahr",
+    "source": "sl_op",
+    "ipa": "[ʃahr]",
+    "pos": "n"
+  },
+  "邦国": {
+    "sl": "shahr",
+    "source": "sl_op",
+    "ipa": "[ʃahr]",
+    "pos": "n"
+  },
+  "都城": {
+    "sl": "shahr",
+    "source": "sl_op",
+    "ipa": "[ʃahr]",
+    "pos": "n"
+  },
+  "古道": {
+    "sl": "pah",
+    "source": "sl_op",
+    "ipa": "[pah]",
+    "pos": "n"
+  },
+  "丝路": {
+    "sl": "pah yipek",
+    "source": "sl_op",
+    "ipa": "[pah i.ˈpek]",
+    "pos": "n"
+  },
+  "典志": {
+    "sl": "dipi",
+    "source": "sl_op",
+    "ipa": "[di.ˈpi]",
+    "pos": "n"
+  },
+  "档案": {
+    "sl": "dipi",
+    "source": "sl_op",
+    "ipa": "[di.ˈpi]",
+    "pos": "n"
+  },
+  "档案馆": {
+    "sl": "dipi",
+    "source": "sl_op",
+    "ipa": "[di.ˈpi]",
+    "pos": "n"
+  },
+  "季风": {
+    "sl": "vad",
+    "source": "sl_op",
+    "ipa": "[vad]",
+    "pos": "n"
+  },
+  "山岚": {
+    "sl": "vad",
+    "source": "sl_op",
+    "ipa": "[vad]",
+    "pos": "n"
+  },
+  "鎏金": {
+    "sl": "daran",
+    "source": "sl_op",
+    "ipa": "[da.ˈran]",
+    "pos": "adj"
+  },
+  "神庙": {
+    "sl": "bagh",
+    "source": "sl_op",
+    "ipa": "[baɣ]",
+    "pos": "n"
+  },
+  "古祠": {
+    "sl": "bagh",
+    "source": "sl_op",
+    "ipa": "[baɣ]",
+    "pos": "n"
+  },
+  "湖神庙": {
+    "sl": "Bagh Kol",
+    "source": "sl_op",
+    "ipa": "[baɣ kol]",
+    "pos": "prop"
+  },
+  "紫色土": {
+    "sl": "bum yesiz",
+    "source": "sl_op",
+    "ipa": "[bum je.ˈsiz]",
+    "pos": "phr"
+  },
+  "大地": {
+    "sl": "bum",
+    "source": "sl_op",
+    "ipa": "[bum]",
+    "pos": "n"
+  },
+  "火": {
+    "sl": "hatar",
+    "source": "sl_op",
+    "ipa": "[ha.ˈtar]",
+    "pos": "n"
+  },
+  "灯火": {
+    "sl": "hatar",
+    "source": "sl_op",
+    "ipa": "[ha.ˈtar]",
+    "pos": "n"
+  },
+  "烟火": {
+    "sl": "hatar",
+    "source": "sl_op",
+    "ipa": "[ha.ˈtar]",
+    "pos": "n"
+  },
+  "门": {
+    "sl": "duvar",
+    "source": "sl_op",
+    "ipa": "[du.ˈvar]",
+    "pos": "n"
+  },
+  "城门": {
+    "sl": "duvar",
+    "source": "sl_op",
+    "ipa": "[du.ˈvar]",
+    "pos": "n"
+  },
+  "年": {
+    "sl": "sard",
+    "source": "sl_op",
+    "ipa": "[sard]",
+    "pos": "n"
+  },
+  "岁": {
+    "sl": "sard",
+    "source": "sl_op",
+    "ipa": "[sard]",
+    "pos": "n"
+  },
+  "月": {
+    "sl": "mah",
+    "source": "sl_op",
+    "ipa": "[mah]",
+    "pos": "n"
+  },
+  "春": {
+    "sl": "vahar",
+    "source": "sl_op",
+    "ipa": "[va.ˈhar]",
+    "pos": "n"
+  },
+  "春季": {
+    "sl": "vahar",
+    "source": "sl_op",
+    "ipa": "[va.ˈhar]",
+    "pos": "n"
+  },
+  "周": {
+    "sl": "hafta",
+    "source": "sl_op",
+    "ipa": "[haf.ˈta]",
+    "pos": "n"
+  },
+  "星期": {
+    "sl": "hafta",
+    "source": "sl_op",
+    "ipa": "[haf.ˈta]",
+    "pos": "n"
+  },
+  "市集": {
+    "sl": "bazar",
+    "source": "sl_op",
+    "ipa": "[ba.ˈzar]",
+    "pos": "n"
+  },
+  "集市": {
+    "sl": "bazar",
+    "source": "sl_op",
+    "ipa": "[ba.ˈzar]",
+    "pos": "n"
+  },
+  "鱼": {
+    "sl": "mahig",
+    "source": "sl_op",
+    "ipa": "[ma.ˈhiɡ]",
+    "pos": "n"
+  },
+  "穹顶": {
+    "sl": "gumbad",
+    "source": "sl_op",
+    "ipa": "[ɡum.ˈbad]",
+    "pos": "n"
+  },
+  "街": {
+    "sl": "kucha",
+    "source": "sl_op",
+    "ipa": "[ku.ˈtʃa]",
+    "pos": "n"
+  },
+  "巷": {
+    "sl": "kucha",
+    "source": "sl_op",
+    "ipa": "[ku.ˈtʃa]",
+    "pos": "n"
+  },
+  "紫红": {
+    "sl": "banafsh",
+    "source": "sl_op",
+    "ipa": "[ba.ˈnafʃ]",
+    "pos": "adj"
+  },
+  "远眺": {
+    "sl": "ven",
+    "source": "sl_op",
+    "ipa": "[ven]",
+    "pos": "v"
+  },
+  "瞻望": {
+    "sl": "ven",
+    "source": "sl_op",
+    "ipa": "[ven]",
+    "pos": "v"
+  },
+  "制作": {
+    "sl": "kar",
+    "source": "sl_op",
+    "ipa": "[kar]",
+    "pos": "v"
+  },
+  "营造": {
+    "sl": "kar",
+    "source": "sl_op",
+    "ipa": "[kar]",
+    "pos": "v"
+  },
+  "王": {
+    "sl": "shah",
+    "source": "sl_op",
+    "ipa": "[ʃah]",
+    "pos": "n"
+  },
+  "国君": {
+    "sl": "shah",
+    "source": "sl_op",
+    "ipa": "[ʃah]",
+    "pos": "n"
+  },
+  "导师": {
+    "sl": "vustad",
+    "source": "sl_op",
+    "ipa": "[vu.ˈstad]",
+    "pos": "n"
+  },
+  "匠师": {
+    "sl": "vustad",
+    "source": "sl_op",
+    "ipa": "[vu.ˈstad]",
+    "pos": "n"
+  },
+  "吃": {
+    "sl": "xur",
+    "source": "sl_op",
+    "ipa": "[xur]",
+    "pos": "v"
+  },
+  "暖食": {
+    "sl": "xur garm",
+    "source": "sl_op",
+    "ipa": "[xur ɡarm]",
+    "pos": "phr"
+  },
+  "品饮": {
+    "sl": "nosh",
+    "source": "sl_op",
+    "ipa": "[noʃ]",
+    "pos": "v"
+  },
+  "品茶": {
+    "sl": "chay nosh",
+    "source": "sl_op",
+    "ipa": "[tʃaj noʃ]",
+    "pos": "v"
+  },
+  "买": {
+    "sl": "xar",
+    "source": "sl_op",
+    "ipa": "[xar]",
+    "pos": "v"
+  },
+  "购": {
+    "sl": "xar",
+    "source": "sl_op",
+    "ipa": "[xar]",
+    "pos": "v"
+  },
+  "伟大": {
+    "sl": "vazrak",
+    "source": "sl_op",
+    "ipa": "[vaz.ˈrak]",
+    "pos": "adj"
+  },
+  "小": {
+    "sl": "xurd",
+    "source": "sl_op",
+    "ipa": "[xurd]",
+    "pos": "adj"
+  },
+  "古": {
+    "sl": "kohan",
+    "source": "sl_op",
+    "ipa": "[ko.ˈhan]",
+    "pos": "adj"
+  },
+  "古典": {
+    "sl": "kohan",
+    "source": "sl_op",
+    "ipa": "[ko.ˈhan]",
+    "pos": "adj"
+  },
+  "高": {
+    "sl": "burz",
+    "source": "sl_op",
+    "ipa": "[burz]",
+    "pos": "adj"
+  },
+  "暖": {
+    "sl": "garm",
+    "source": "sl_op",
+    "ipa": "[ɡarm]",
+    "pos": "adj"
+  },
+  "温热": {
+    "sl": "garm",
+    "source": "sl_op",
+    "ipa": "[ɡarm]",
+    "pos": "adj"
+  },
+  "花": {
+    "sl": "gul",
+    "source": "sl_op",
+    "ipa": "[ɡul]",
+    "pos": "n"
+  },
+  "木材": {
+    "sl": "dar",
+    "source": "sl_op",
+    "ipa": "[dar]",
+    "pos": "n"
+  },
+  "砖": {
+    "sl": "xisht",
+    "source": "sl_op",
+    "ipa": "[xiʃt]",
+    "pos": "n"
+  },
+  "红砖": {
+    "sl": "xisht qizil",
+    "source": "sl_op",
+    "ipa": "[xiʃt qi.ˈzil]",
+    "pos": "phr"
+  },
+  "钟": {
+    "sl": "zang",
+    "source": "sl_op",
+    "ipa": "[zaŋ]",
+    "pos": "n"
+  },
+  "铃": {
+    "sl": "zang",
+    "source": "sl_op",
+    "ipa": "[zaŋ]",
+    "pos": "n"
+  },
+  "弦乐": {
+    "sl": "saz",
+    "source": "sl_op",
+    "ipa": "[saz]",
+    "pos": "n"
+  },
+  "香": {
+    "sl": "boy",
+    "source": "sl_op",
+    "ipa": "[boj]",
+    "pos": "n"
+  },
+  "云海": {
+    "sl": "habr",
+    "source": "sl_op",
+    "ipa": "[habr]",
+    "pos": "n"
+  },
+  "云霞": {
+    "sl": "habr",
+    "source": "sl_op",
+    "ipa": "[habr]",
+    "pos": "n"
+  },
+  "山": {
+    "sl": "tagh",
+    "source": "sl_ot",
+    "ipa": "[taɣ]",
+    "pos": "n"
+  },
+  "山脉": {
+    "sl": "tagh",
+    "source": "sl_ot",
+    "ipa": "[taɣ]",
+    "pos": "n"
+  },
+  "湖": {
+    "sl": "kol",
+    "source": "sl_ot",
+    "ipa": "[kol]",
+    "pos": "n"
+  },
+  "湖风": {
+    "sl": "yel kol",
+    "source": "sl_ot",
+    "ipa": "[jel kol]",
+    "pos": "n"
+  },
+  "水": {
+    "sl": "suv",
+    "source": "sl_ot",
+    "ipa": "[suv]",
+    "pos": "n"
+  },
+  "溪水": {
+    "sl": "suv",
+    "source": "sl_ot",
+    "ipa": "[suv]",
+    "pos": "n"
+  },
+  "泉水": {
+    "sl": "suv",
+    "source": "sl_ot",
+    "ipa": "[suv]",
+    "pos": "n"
+  },
+  "风": {
+    "sl": "yel",
+    "source": "sl_ot",
+    "ipa": "[jel]",
+    "pos": "n"
+  },
+  "黄金": {
+    "sl": "haltun",
+    "source": "sl_ot",
+    "ipa": "[hal.ˈtun]",
+    "pos": "n"
+  },
+  "古城": {
+    "sl": "baliq",
+    "source": "sl_ot",
+    "ipa": "[ba.ˈliq]",
+    "pos": "n"
+  },
+  "印": {
+    "sl": "tamgha",
+    "source": "sl_ot",
+    "ipa": "[tam.ˈɣa]",
+    "pos": "n"
+  },
+  "印章": {
+    "sl": "tamgha",
+    "source": "sl_ot",
+    "ipa": "[tam.ˈɣa]",
+    "pos": "n"
+  },
+  "纪念戳": {
+    "sl": "tamgha",
+    "source": "sl_ot",
+    "ipa": "[tam.ˈɣa]",
+    "pos": "n"
+  },
+  "手记": {
+    "sl": "bitig",
+    "source": "sl_ot",
+    "ipa": "[bi.ˈtiɡ]",
+    "pos": "n"
+  },
+  "手账": {
+    "sl": "bitig",
+    "source": "sl_ot",
+    "ipa": "[bi.ˈtiɡ]",
+    "pos": "n"
+  },
+  "行记": {
+    "sl": "bitig",
+    "source": "sl_ot",
+    "ipa": "[bi.ˈtiɡ]",
+    "pos": "n"
+  },
+  "苍穹": {
+    "sl": "tengri",
+    "source": "sl_ot",
+    "ipa": "[teŋ.ˈri]",
+    "pos": "n"
+  },
+  "石": {
+    "sl": "tash",
+    "source": "sl_ot",
+    "ipa": "[taʃ]",
+    "pos": "n"
+  },
+  "黄石": {
+    "sl": "tash sarigh",
+    "source": "sl_ot",
+    "ipa": "[taʃ sa.ˈriɣ]",
+    "pos": "phr"
+  },
+  "渡船": {
+    "sl": "kemi",
+    "source": "sl_ot",
+    "ipa": "[ke.ˈmi]",
+    "pos": "n"
+  },
+  "渡轮": {
+    "sl": "kemi",
+    "source": "sl_ot",
+    "ipa": "[ke.ˈmi]",
+    "pos": "n"
+  },
+  "船": {
+    "sl": "kemi",
+    "source": "sl_ot",
+    "ipa": "[ke.ˈmi]",
+    "pos": "n"
+  },
+  "雨": {
+    "sl": "yaghmur",
+    "source": "sl_ot",
+    "ipa": "[jaɣ.ˈmur]",
+    "pos": "n"
+  },
+  "烟雨": {
+    "sl": "yaghmur",
+    "source": "sl_ot",
+    "ipa": "[jaɣ.ˈmur]",
+    "pos": "n"
+  },
+  "云": {
+    "sl": "bulut",
+    "source": "sl_ot",
+    "ipa": "[bu.ˈlut]",
+    "pos": "n"
+  },
+  "雪": {
+    "sl": "qar",
+    "source": "sl_ot",
+    "ipa": "[qar]",
+    "pos": "n"
+  },
+  "秋": {
+    "sl": "kuz",
+    "source": "sl_ot",
+    "ipa": "[kuz]",
+    "pos": "n"
+  },
+  "秋季": {
+    "sl": "kuz",
+    "source": "sl_ot",
+    "ipa": "[kuz]",
+    "pos": "n"
+  },
+  "冬": {
+    "sl": "qish",
+    "source": "sl_ot",
+    "ipa": "[qiʃ]",
+    "pos": "n"
+  },
+  "冬季": {
+    "sl": "qish",
+    "source": "sl_ot",
+    "ipa": "[qiʃ]",
+    "pos": "n"
+  },
+  "夏": {
+    "sl": "yay",
+    "source": "sl_ot",
+    "ipa": "[jaj]",
+    "pos": "n"
+  },
+  "夏季": {
+    "sl": "yay",
+    "source": "sl_ot",
+    "ipa": "[jaj]",
+    "pos": "n"
+  },
+  "日": {
+    "sl": "kun",
+    "source": "sl_ot",
+    "ipa": "[kun]",
+    "pos": "n"
+  },
+  "月亮": {
+    "sl": "hay",
+    "source": "sl_ot",
+    "ipa": "[haj]",
+    "pos": "n"
+  },
+  "青": {
+    "sl": "kok",
+    "source": "sl_ot",
+    "ipa": "[kok]",
+    "pos": "adj"
+  },
+  "青碧": {
+    "sl": "kok",
+    "source": "sl_ot",
+    "ipa": "[kok]",
+    "pos": "adj"
+  },
+  "黑": {
+    "sl": "qara",
+    "source": "sl_ot",
+    "ipa": "[qa.ˈra]",
+    "pos": "adj"
+  },
+  "白": {
+    "sl": "haq",
+    "source": "sl_ot",
+    "ipa": "[haq]",
+    "pos": "adj"
+  },
+  "红": {
+    "sl": "qizil",
+    "source": "sl_ot",
+    "ipa": "[qi.ˈzil]",
+    "pos": "adj"
+  },
+  "黄": {
+    "sl": "sarigh",
+    "source": "sl_ot",
+    "ipa": "[sa.ˈriɣ]",
+    "pos": "adj"
+  },
+  "看": {
+    "sl": "kor",
+    "source": "sl_ot",
+    "ipa": "[kor]",
+    "pos": "v"
+  },
+  "观": {
+    "sl": "kor",
+    "source": "sl_ot",
+    "ipa": "[kor]",
+    "pos": "v"
+  },
+  "走": {
+    "sl": "yori",
+    "source": "sl_ot",
+    "ipa": "[jo.ˈri]",
+    "pos": "v"
+  },
+  "步行": {
+    "sl": "yori",
+    "source": "sl_ot",
+    "ipa": "[jo.ˈri]",
+    "pos": "v"
+  },
+  "来": {
+    "sl": "kel",
+    "source": "sl_ot",
+    "ipa": "[kel]",
+    "pos": "v"
+  },
+  "抵达": {
+    "sl": "kel",
+    "source": "sl_ot",
+    "ipa": "[kel]",
+    "pos": "v"
+  },
+  "开": {
+    "sl": "hach",
+    "source": "sl_ot",
+    "ipa": "[hatʃ]",
+    "pos": "v"
+  },
+  "开放": {
+    "sl": "hach",
+    "source": "sl_ot",
+    "ipa": "[hatʃ]",
+    "pos": "v"
+  },
+  "建": {
+    "sl": "qur",
+    "source": "sl_ot",
+    "ipa": "[qur]",
+    "pos": "v"
+  },
+  "建都": {
+    "sl": "qur",
+    "source": "sl_ot",
+    "ipa": "[qur]",
+    "pos": "v"
+  },
+  "创立": {
+    "sl": "qur",
+    "source": "sl_ot",
+    "ipa": "[qur]",
+    "pos": "v"
+  },
+  "民众": {
+    "sl": "kishi",
+    "source": "sl_ot",
+    "ipa": "[ki.ˈʃi]",
+    "pos": "n"
+  },
+  "市民": {
+    "sl": "kishi",
+    "source": "sl_ot",
+    "ipa": "[ki.ˈʃi]",
+    "pos": "n"
+  },
+  "可汗": {
+    "sl": "qan",
+    "source": "sl_ot",
+    "ipa": "[qan]",
+    "pos": "n"
+  },
+  "客": {
+    "sl": "qonuq",
+    "source": "sl_ot",
+    "ipa": "[qo.ˈnuq]",
+    "pos": "n"
+  },
+  "游客": {
+    "sl": "qonuq",
+    "source": "sl_ot",
+    "ipa": "[qo.ˈnuq]",
+    "pos": "n"
+  },
+  "学者": {
+    "sl": "bilga",
+    "source": "sl_ot",
+    "ipa": "[bil.ˈɡa]",
+    "pos": "n"
+  },
+  "喝": {
+    "sl": "yich",
+    "source": "sl_ot",
+    "ipa": "[itʃ]",
+    "pos": "v"
+  },
+  "喝茶": {
+    "sl": "chay yich",
+    "source": "sl_ot",
+    "ipa": "[tʃaj itʃ]",
+    "pos": "v"
+  },
+  "饮": {
+    "sl": "yich",
+    "source": "sl_ot",
+    "ipa": "[itʃ]",
+    "pos": "v"
+  },
+  "饮水": {
+    "sl": "suv yich",
+    "source": "sl_ot",
+    "ipa": "[suv itʃ]",
+    "pos": "v"
+  },
+  "读": {
+    "sl": "voqu",
+    "source": "sl_ot",
+    "ipa": "[vo.ˈqu]",
+    "pos": "v"
+  },
+  "阅读": {
+    "sl": "voqu",
+    "source": "sl_ot",
+    "ipa": "[vo.ˈqu]",
+    "pos": "v"
+  },
+  "读书": {
+    "sl": "kitab voqu",
+    "source": "sl_ot",
+    "ipa": "[ki.ˈtab vo.ˈqu]",
+    "pos": "v"
+  },
+  "写": {
+    "sl": "biti",
+    "source": "sl_ot",
+    "ipa": "[bi.ˈti]",
+    "pos": "v"
+  },
+  "记录": {
+    "sl": "biti",
+    "source": "sl_ot",
+    "ipa": "[bi.ˈti]",
+    "pos": "v"
+  },
+  "乘": {
+    "sl": "min",
+    "source": "sl_ot",
+    "ipa": "[min]",
+    "pos": "v"
+  },
+  "乘船": {
+    "sl": "kemi min",
+    "source": "sl_ot",
+    "ipa": "[ke.ˈmi min]",
+    "pos": "v"
+  },
+  "住": {
+    "sl": "qon",
+    "source": "sl_ot",
+    "ipa": "[qon]",
+    "pos": "v"
+  },
+  "驻留": {
+    "sl": "qon",
+    "source": "sl_ot",
+    "ipa": "[qon]",
+    "pos": "v"
+  },
+  "取": {
+    "sl": "hal",
+    "source": "sl_ot",
+    "ipa": "[hal]",
+    "pos": "v"
+  },
+  "领取": {
+    "sl": "hal",
+    "source": "sl_ot",
+    "ipa": "[hal]",
+    "pos": "v"
+  },
+  "大": {
+    "sl": "vulugh",
+    "source": "sl_ot",
+    "ipa": "[vu.ˈluɣ]",
+    "pos": "adj"
+  },
+  "少": {
+    "sl": "haz",
+    "source": "sl_ot",
+    "ipa": "[haz]",
+    "pos": "adj"
+  },
+  "少许": {
+    "sl": "haz",
+    "source": "sl_ot",
+    "ipa": "[haz]",
+    "pos": "adj"
+  },
+  "老": {
+    "sl": "yeski",
+    "source": "sl_ot",
+    "ipa": "[je.ˈski]",
+    "pos": "adj"
+  },
+  "旧": {
+    "sl": "yeski",
+    "source": "sl_ot",
+    "ipa": "[je.ˈski]",
+    "pos": "adj"
+  },
+  "老街": {
+    "sl": "kucha yeski",
+    "source": "sl_ot",
+    "ipa": "[ku.ˈtʃa je.ˈski]",
+    "pos": "phr"
+  },
+  "新": {
+    "sl": "yangi",
+    "source": "sl_ot",
+    "ipa": "[ja.ˈŋi]",
+    "pos": "adj"
+  },
+  "长": {
+    "sl": "vuzun",
+    "source": "sl_ot",
+    "ipa": "[vu.ˈzun]",
+    "pos": "adj"
+  },
+  "远": {
+    "sl": "yiraq",
+    "source": "sl_ot",
+    "ipa": "[i.ˈraq]",
+    "pos": "adj"
+  },
+  "清澄": {
+    "sl": "harigh",
+    "source": "sl_ot",
+    "ipa": "[ha.ˈriɣ]",
+    "pos": "adj"
+  },
+  "静谧": {
+    "sl": "tinch",
+    "source": "sl_ot",
+    "ipa": "[tintʃ]",
+    "pos": "adj"
+  },
+  "树": {
+    "sl": "yighach",
+    "source": "sl_ot",
+    "ipa": "[i.ˈɣatʃ]",
+    "pos": "n"
+  },
+  "墙": {
+    "sl": "tam",
+    "source": "sl_ot",
+    "ipa": "[tam]",
+    "pos": "n"
+  },
+  "釉": {
+    "sl": "sir",
+    "source": "sl_ot",
+    "ipa": "[sir]",
+    "pos": "n"
+  },
+  "古乐": {
+    "sl": "kug kohan",
+    "source": "sl_ot",
+    "ipa": "[kuɡ ko.ˈhan]",
+    "pos": "phr"
+  },
+  "曲": {
+    "sl": "kug",
+    "source": "sl_ot",
+    "ipa": "[kuɡ]",
+    "pos": "n"
+  },
+  "鸟": {
+    "sl": "qush",
+    "source": "sl_ot",
+    "ipa": "[quʃ]",
+    "pos": "n"
+  },
+  "飞禽": {
+    "sl": "qush",
+    "source": "sl_ot",
+    "ipa": "[quʃ]",
+    "pos": "n"
+  },
+  "瓜": {
+    "sl": "qaghun",
+    "source": "sl_ot",
+    "ipa": "[qa.ˈɣun]",
+    "pos": "n"
+  },
+  "蜜瓜": {
+    "sl": "qaghun",
+    "source": "sl_ot",
+    "ipa": "[qa.ˈɣun]",
+    "pos": "n"
+  },
+  "丝": {
+    "sl": "yipek",
+    "source": "sl_ot",
+    "ipa": "[i.ˈpek]",
+    "pos": "n"
+  },
+  "丝绸": {
+    "sl": "yipek",
+    "source": "sl_ot",
+    "ipa": "[i.ˈpek]",
+    "pos": "n"
+  },
+  "官署": {
+    "sl": "vordu",
+    "source": "sl_ot",
+    "ipa": "[vor.ˈdu]",
+    "pos": "n"
+  },
+  "茶": {
+    "sl": "chay",
+    "source": "sl_mc",
+    "ipa": "[tʃaj]",
+    "pos": "n"
+  },
+  "茶肆": {
+    "sl": "chay'xan",
+    "source": "sl_mc",
+    "ipa": "[tʃajʔ.ˈxan]",
+    "pos": "n"
+  },
+  "蜜茶": {
+    "sl": "chay mir",
+    "source": "sl_mc",
+    "ipa": "[tʃaj mir]",
+    "pos": "phr"
+  },
+  "瓷": {
+    "sl": "chini",
+    "source": "sl_op",
+    "ipa": "[tʃi.ˈni]",
+    "pos": "n"
+  },
+  "瓷器": {
+    "sl": "chini",
+    "source": "sl_op",
+    "ipa": "[tʃi.ˈni]",
+    "pos": "n"
+  },
+  "青瓷": {
+    "sl": "chini kok",
+    "source": "sl_op",
+    "ipa": "[tʃi.ˈni kok]",
+    "pos": "phr"
+  },
+  "蜜": {
+    "sl": "mir",
+    "source": "sl_mc",
+    "ipa": "[mir]",
+    "pos": "n"
+  },
+  "蜂蜜": {
+    "sl": "mir",
+    "source": "sl_mc",
+    "ipa": "[mir]",
+    "pos": "n"
+  },
+  "分钟": {
+    "sl": "daqiq",
+    "source": "sl_ar",
+    "ipa": "[da.ˈqiq]",
+    "pos": "n"
+  },
+  "书": {
+    "sl": "kitab",
+    "source": "sl_ar",
+    "ipa": "[ki.ˈtab]",
+    "pos": "n"
+  },
+  "书籍": {
+    "sl": "kitab",
+    "source": "sl_ar",
+    "ipa": "[ki.ˈtab]",
+    "pos": "n"
+  },
+  "书院": {
+    "sl": "madrasa",
+    "source": "sl_ar",
+    "ipa": "[mad.ra.ˈsa]",
+    "pos": "n"
+  },
+  "学堂": {
+    "sl": "madrasa",
+    "source": "sl_ar",
+    "ipa": "[mad.ra.ˈsa]",
+    "pos": "n"
+  },
+  "塔": {
+    "sl": "manar",
+    "source": "sl_ar",
+    "ipa": "[ma.ˈnar]",
+    "pos": "n"
+  },
+  "钟楼": {
+    "sl": "manar zang",
+    "source": "sl_ar",
+    "ipa": "[ma.ˈnar zaŋ]",
+    "pos": "n"
+  },
+  "总督": {
+    "sl": "gubernator",
+    "source": "sl_loan",
+    "ipa": "[ɡu.ber.ˈna.tor]",
+    "pos": "n"
+  },
+  "博物馆": {
+    "sl": "muzei",
+    "source": "sl_loan",
+    "ipa": "[mu.ˈzej]",
+    "pos": "n"
+  },
+  "跳过": {
+    "sl": "yog'ait",
+    "source": "sl_lex",
+    "ipa": "[joɡ.ˈʔajt]",
+    "pos": "v"
+  },
+  "展卷": {
+    "sl": "nauj'nazh",
+    "source": "sl_lex",
+    "ipa": "[nawtɕʔ.ˈnadʒ]",
+    "pos": "v"
+  },
+  "正在": {
+    "sl": "yiazngezh",
+    "source": "sl_lex",
+    "ipa": "[jaz.ˈŋedʒ]",
+    "pos": "adv"
+  },
+  "入城": {
+    "sl": "ngech'ur",
+    "source": "sl_lex",
+    "ipa": "[ŋetʃ.ˈʔur]",
+    "pos": "v"
+  },
+  "欢迎": {
+    "sl": "ngiymauh",
+    "source": "sl_lex",
+    "ipa": "[ŋij.ˈmawh]",
+    "pos": "v"
+  },
+  "翻页中": {
+    "sl": "ngozh'ey'naf",
+    "source": "sl_lex",
+    "ipa": "[ŋodʒ.ʔejʔ.ˈnaf]",
+    "pos": "v"
+  },
+  "城志": {
+    "sl": "izhcherg",
+    "source": "sl_lex",
+    "ipa": "[idʒ.ˈtʃerɡ]",
+    "pos": "n"
+  },
+  "图": {
+    "sl": "yot",
+    "source": "sl_lex",
+    "ipa": "[jot]",
+    "pos": "n"
+  },
+  "盆地": {
+    "sl": "yinnep",
+    "source": "sl_lex",
+    "ipa": "[ˈin.nep]",
+    "pos": "n"
+  },
+  "盆地图": {
+    "sl": "yot yinnep",
+    "source": "sl_lex",
+    "ipa": "[jot ˈin.nep]",
+    "pos": "phr"
+  },
+  "紫色盆地": {
+    "sl": "yinnep yesiz",
+    "source": "sl_lex",
+    "ipa": "[ˈin.nep je.ˈsiz]",
+    "pos": "phr"
+  },
+  "漫游": {
+    "sl": "voyman",
+    "source": "sl_lex",
+    "ipa": "[ˈvoj.man]",
+    "pos": "v"
+  },
+  "漫游线": {
+    "sl": "miax'ouyman",
+    "source": "sl_lex",
+    "ipa": "[mjax.ˈʔoj.man]",
+    "pos": "n"
+  },
+  "风物": {
+    "sl": "yu'ngef",
+    "source": "sl_lex",
+    "ipa": "[juʔ.ˈŋef]",
+    "pos": "n"
+  },
+  "风物签": {
+    "sl": "miaq'uvngef",
+    "source": "sl_lex",
+    "ipa": "[mjaq.ʔuv.ˈŋef]",
+    "pos": "n"
+  },
+  "行前录": {
+    "sl": "yl miaqngix",
+    "source": "sl_lex",
+    "ipa": "[il mjaq.ˈŋix]",
+    "pos": "n"
+  },
+  "集章": {
+    "sl": "ngazh'ij",
+    "source": "sl_lex",
+    "ipa": "[ŋadʒ.ˈʔitɕ]",
+    "pos": "v"
+  },
+  "目录": {
+    "sl": "ylum",
+    "source": "sl_lex",
+    "ipa": "[i.ˈlum]",
+    "pos": "n"
+  },
+  "设定词": {
+    "sl": "yic'ngid'esh",
+    "source": "sl_lex",
+    "ipa": "[itsʔ.ŋid.ˈʔeʃ]",
+    "pos": "n"
+  },
+  "输入": {
+    "sl": "yur'ush",
+    "source": "sl_lex",
+    "ipa": "[jur.ˈʔuʃ]",
+    "pos": "v"
+  },
+  "打孔": {
+    "sl": "ngok'ad",
+    "source": "sl_lex",
+    "ipa": "[ŋok.ˈʔad]",
+    "pos": "v"
+  },
+  "验票": {
+    "sl": "yoap'nay",
+    "source": "sl_lex",
+    "ipa": "[jo̯apʔ.ˈnaj]",
+    "pos": "v"
+  },
+  "选票": {
+    "sl": "yoap'mauq",
+    "source": "sl_lex",
+    "ipa": "[jo̯apʔ.ˈmawq]",
+    "pos": "n"
+  },
+  "预览": {
+    "sl": "yol'uy",
+    "source": "sl_lex",
+    "ipa": "[jol.ˈʔuj]",
+    "pos": "v"
+  },
+  "折页": {
+    "sl": "yeyezh",
+    "source": "sl_lex",
+    "ipa": "[je.ˈjedʒ]",
+    "pos": "n"
+  },
+  "三折页": {
+    "sl": "yeyezh som",
+    "source": "sl_lex",
+    "ipa": "[je.ˈjedʒ som]",
+    "pos": "phr"
+  },
+  "打印": {
+    "sl": "niy'ad",
+    "source": "sl_lex",
+    "ipa": "[nij.ˈʔad]",
+    "pos": "v"
+  },
+  "观光": {
+    "sl": "ngaug'maug",
+    "source": "sl_lex",
+    "ipa": "[ŋawɡʔ.ˈmawɡ]",
+    "pos": "v"
+  },
+  "官方": {
+    "sl": "ngaf'maug",
+    "source": "sl_lex",
+    "ipa": "[ŋafʔ.ˈmawɡ]",
+    "pos": "adj"
+  },
+  "晴岚": {
+    "sl": "nalngiq",
+    "source": "sl_lex",
+    "ipa": "[nal.ˈŋiq]",
+    "pos": "n"
+  },
+  "瀞岚": {
+    "sl": "nalngij",
+    "source": "sl_lex",
+    "ipa": "[nal.ˈŋitɕ]",
+    "pos": "n"
+  },
+  "清翠": {
+    "sl": "yuc'ngiq",
+    "source": "sl_lex",
+    "ipa": "[jutsʔ.ˈŋiq]",
+    "pos": "adj"
+  },
+  "落霞": {
+    "sl": "haix'vol",
+    "source": "sl_lex",
+    "ipa": "[hajxʔ.ˈvol]",
+    "pos": "n"
+  },
+  "紫盆": {
+    "sl": "nepiz",
+    "source": "sl_lex",
+    "ipa": "[ne.ˈpiz]",
+    "pos": "n"
+  },
+  "紫": {
+    "sl": "yiz",
+    "source": "sl_lex",
+    "ipa": "[iz]",
+    "pos": "adj"
+  },
+  "紫色": {
+    "sl": "yesiz",
+    "source": "sl_lex",
+    "ipa": "[je.ˈsiz]",
+    "pos": "adj"
+  },
+  "降水": {
+    "sl": "yush'ngaij",
+    "source": "sl_lex",
+    "ipa": "[juʃʔ.ˈŋajtɕ]",
+    "pos": "v"
+  },
+  "白鹭": {
+    "sl": "vuliab",
+    "source": "sl_lex",
+    "ipa": "[vu.ˈljab]",
+    "pos": "n"
+  },
+  "风毛菊": {
+    "sl": "vujoam'ngef",
+    "source": "sl_lex",
+    "ipa": "[vu.tɕo̯amʔ.ˈŋef]",
+    "pos": "n"
+  },
+  "夜市": {
+    "sl": "yish'ey",
+    "source": "sl_lex",
+    "ipa": "[iʃ.ˈʔej]",
+    "pos": "n"
+  },
+  "暂停": {
+    "sl": "ngit'naz",
+    "source": "sl_lex",
+    "ipa": "[ŋitʔ.ˈnaz]",
+    "pos": "v"
+  },
+  "继续": {
+    "sl": "vux'yij",
+    "source": "sl_lex",
+    "ipa": "[vux.ˈʔitɕ]",
+    "pos": "v"
+  },
+  "正暖": {
+    "sl": "maun'ngezh",
+    "source": "sl_lex",
+    "ipa": "[mawnʔ.ˈŋedʒ]",
+    "pos": "adj"
+  },
+  "码头": {
+    "sl": "votam",
+    "source": "sl_lex",
+    "ipa": "[vo.ˈtam]",
+    "pos": "n"
+  },
+  "东": {
+    "sl": "ngod",
+    "source": "sl_lex",
+    "ipa": "[ŋod]",
+    "pos": "adj"
+  },
+  "南": {
+    "sl": "nan",
+    "source": "sl_lex",
+    "ipa": "[nan]",
+    "pos": "adj"
+  },
+  "西": {
+    "sl": "yix",
+    "source": "sl_lex",
+    "ipa": "[ix]",
+    "pos": "adj"
+  },
+  "北": {
+    "sl": "yieb",
+    "source": "sl_lex",
+    "ipa": "[jeb]",
+    "pos": "adj"
+  },
+  "东南": {
+    "sl": "nan'ngod",
+    "source": "sl_lex",
+    "ipa": "[nanʔ.ˈŋod]",
+    "pos": "adj"
+  },
+  "西南": {
+    "sl": "nan'yix",
+    "source": "sl_lex",
+    "ipa": "[nanʔ.ˈix]",
+    "pos": "adj"
+  },
+  "人": {
+    "sl": "ner",
+    "source": "sl_lex",
+    "ipa": "[ner]",
+    "pos": "n"
+  },
+  "山拥水绕之邦": {
+    "sl": "shahr zi tagh eh hav",
+    "source": "sl_op",
+    "ipa": "[ʃahr zi taɣ eh hav]",
+    "pos": "phr"
+  },
+  "海境之印": {
+    "sl": "tamgha zi Hoikim",
+    "source": "sl_ot",
+    "ipa": "[tam.ˈɣa zi hoj.ˈkim]",
+    "pos": "phr"
+  },
+  "海境": {
+    "sl": "Hoikim",
+    "source": "sl_loan",
+    "ipa": "[hoj.ˈkim]",
+    "pos": "prop"
+  },
+  "海境市": {
+    "sl": "Hoikim",
+    "source": "sl_loan",
+    "ipa": "[hoj.ˈkim]",
+    "pos": "prop"
+  },
+  "霍伊肯": {
+    "sl": "Hoikim",
+    "source": "sl_loan",
+    "ipa": "[hoj.ˈkim]",
+    "pos": "prop"
+  },
+  "霍伊肯古城": {
+    "sl": "Baliq Hoikim",
+    "source": "sl_ot",
+    "ipa": "[ba.ˈliq hoj.ˈkim]",
+    "pos": "prop"
+  },
+  "撒罗耶": {
+    "sl": "Saloye",
+    "source": "sl_loan",
+    "ipa": "[sa.ˈlo.je]",
+    "pos": "prop"
+  },
+  "撒罗耶语": {
+    "sl": "Saloye",
+    "source": "sl_loan",
+    "ipa": "[sa.ˈlo.je]",
+    "pos": "prop"
+  },
+  "伊巴什": {
+    "sl": "Yibash",
+    "source": "sl_loan",
+    "ipa": "[i.ˈbaʃ]",
+    "pos": "prop"
+  },
+  "伊巴什山脉": {
+    "sl": "Tagh Yibash",
+    "source": "sl_ot",
+    "ipa": "[taɣ i.ˈbaʃ]",
+    "pos": "prop"
+  },
+  "静湖": {
+    "sl": "GinjUh",
+    "source": "sl_loan",
+    "ipa": "[ɡin.ˈtɕuh]",
+    "pos": "prop"
+  },
+  "黄石台": {
+    "sl": "Jonsteigh",
+    "source": "sl_loan",
+    "ipa": "[dʒon.ˈstejɣ]",
+    "pos": "prop"
+  },
+  "阿格里希": {
+    "sl": "Aglix",
+    "source": "sl_loan",
+    "ipa": "[aɡ.ˈlix]",
+    "pos": "prop"
+  },
+  "成都": {
+    "sl": "ChernDu",
+    "source": "sl_loan",
+    "ipa": "[tʃern.ˈdu]",
+    "pos": "prop"
+  },
+  "成都广场": {
+    "sl": "ChernDu Guang'ngach",
+    "source": "sl_loan",
+    "ipa": "[tʃern.ˈdu ɡwaŋʔ.ˈŋatʃ]",
+    "pos": "prop"
+  },
+  "海境理工大学": {
+    "sl": "TUH",
+    "source": "sl_loan",
+    "ipa": "[ti.ju.ˈejtʃ]",
+    "pos": "prop"
+  },
+  "圣索菲亚大教堂": {
+    "sl": "St. Sophia",
+    "source": "sl_loan",
+    "ipa": "[snt so.ˈfi.a]",
+    "pos": "prop"
+  },
+  "圣索菲亚": {
+    "sl": "St. Sophia",
+    "source": "sl_loan",
+    "ipa": "[snt so.ˈfi.a]",
+    "pos": "prop"
+  },
+  "巴甫洛夫": {
+    "sl": "Pavlov",
+    "source": "sl_loan",
+    "ipa": "[ˈpav.lov]",
+    "pos": "prop"
+  },
+  "术伊": {
+    "sl": "Shuyeh",
+    "source": "sl_loan",
+    "ipa": "[ʃu.ˈjeh]",
+    "pos": "prop"
+  },
+  "嶙秋园": {
+    "sl": "Mauy Linqiu",
+    "source": "sl_loan",
+    "ipa": "[mawj lin.ˈtɕju]",
+    "pos": "prop"
+  },
+  "普浸学堂": {
+    "sl": "Madrasa Pujin",
+    "source": "sl_ar",
+    "ipa": "[mad.ra.ˈsa pu.ˈtɕin]",
+    "pos": "prop"
+  },
+  "总督府": {
+    "sl": "Vordu zi Gubernator",
+    "source": "sl_loan",
+    "ipa": "[vor.ˈdu zi ɡu.ber.ˈna.tor]",
+    "pos": "prop"
+  },
+  "苏联博物馆": {
+    "sl": "Muzei Soviet",
+    "source": "sl_loan",
+    "ipa": "[mu.ˈzej so.ˈvjet]",
+    "pos": "prop"
+  },
+  "听雨轩": {
+    "sl": "Tingyu",
+    "source": "sl_loan",
+    "ipa": "[tiŋ.ˈju]",
+    "pos": "prop"
+  },
+  "阿米诺斯": {
+    "sl": "Aminoac",
+    "source": "sl_loan",
+    "ipa": "[a.mi.ˈno.aʃ]",
+    "pos": "prop"
+  },
+  "碧": {
+    "sl": "kok",
+    "source": "sl_ot",
+    "ipa": "[kok]",
+    "pos": "adj"
+  },
+  "金": {
+    "sl": "daran",
+    "source": "sl_op",
+    "ipa": "[da.ˈran]",
+    "pos": "adj"
+  },
+  "清": {
+    "sl": "harigh",
+    "source": "sl_ot",
+    "ipa": "[ha.ˈriɣ]",
+    "pos": "adj"
+  },
+  "静": {
+    "sl": "tinch",
+    "source": "sl_ot",
+    "ipa": "[tintʃ]",
+    "pos": "adj"
+  },
+  "热": {
+    "sl": "garm",
+    "source": "sl_op",
+    "ipa": "[ɡarm]",
+    "pos": "adj"
+  },
+  "木": {
+    "sl": "dar",
+    "source": "sl_op",
+    "ipa": "[dar]",
+    "pos": "n"
+  },
+  "城": {
+    "sl": "baliq",
+    "source": "sl_ot",
+    "ipa": "[ba.ˈliq]",
+    "pos": "n"
+  },
+  "溪": {
+    "sl": "suv",
+    "source": "sl_ot",
+    "ipa": "[suv]",
+    "pos": "n"
+  },
+  "泉": {
+    "sl": "suv",
+    "source": "sl_ot",
+    "ipa": "[suv]",
+    "pos": "n"
+  },
+  "天": {
+    "sl": "tengri",
+    "source": "sl_ot",
+    "ipa": "[teŋ.ˈri]",
+    "pos": "n"
+  },
+  "路": {
+    "sl": "pah",
+    "source": "sl_op",
+    "ipa": "[pah]",
+    "pos": "n"
+  },
+  "道": {
+    "sl": "pah",
+    "source": "sl_op",
+    "ipa": "[pah]",
+    "pos": "n"
+  },
+  "舟": {
+    "sl": "kemi",
+    "source": "sl_ot",
+    "ipa": "[ke.ˈmi]",
+    "pos": "n"
+  },
+  "乐": {
+    "sl": "kug",
+    "source": "sl_ot",
+    "ipa": "[kuɡ]",
+    "pos": "n"
+  },
+  "庙": {
+    "sl": "bagh",
+    "source": "sl_op",
+    "ipa": "[baɣ]",
+    "pos": "n"
+  },
+  "祠": {
+    "sl": "bagh",
+    "source": "sl_op",
+    "ipa": "[baɣ]",
+    "pos": "n"
+  },
+  "市": {
+    "sl": "bazar",
+    "source": "sl_op",
+    "ipa": "[ba.ˈzar]",
+    "pos": "n"
+  },
+  "集": {
+    "sl": "bazar",
+    "source": "sl_op",
+    "ipa": "[ba.ˈzar]",
+    "pos": "n"
+  },
+  "民": {
+    "sl": "kishi",
+    "source": "sl_ot",
+    "ipa": "[ki.ˈʃi]",
+    "pos": "n"
+  },
+  "师": {
+    "sl": "vustad",
+    "source": "sl_op",
+    "ipa": "[vu.ˈstad]",
+    "pos": "n"
+  },
+  "行": {
+    "sl": "yori",
+    "source": "sl_ot",
+    "ipa": "[jo.ˈri]",
+    "pos": "v"
+  },
+  "造": {
+    "sl": "kar",
+    "source": "sl_op",
+    "ipa": "[kar]",
+    "pos": "v"
+  },
+  "食": {
+    "sl": "xur",
+    "source": "sl_op",
+    "ipa": "[xur]",
+    "pos": "v"
+  },
+  "阅": {
+    "sl": "voqu",
+    "source": "sl_ot",
+    "ipa": "[vo.ˈqu]",
+    "pos": "v"
+  },
+  "记": {
+    "sl": "biti",
+    "source": "sl_ot",
+    "ipa": "[bi.ˈti]",
+    "pos": "v"
+  },
+  "居": {
+    "sl": "qon",
+    "source": "sl_ot",
+    "ipa": "[qon]",
+    "pos": "v"
+  },
+  "领": {
+    "sl": "hal",
+    "source": "sl_ot",
+    "ipa": "[hal]",
+    "pos": "v"
+  },
+  "暗": {
+    "sl": "tarik",
+    "source": "sl_op",
+    "ipa": "[ta.ˈrik]",
+    "pos": "adj"
+  },
+  "昏暗": {
+    "sl": "tarik",
+    "source": "sl_op",
+    "ipa": "[ta.ˈrik]",
+    "pos": "adj"
+  },
+  "晦暗": {
+    "sl": "tarik",
+    "source": "sl_op",
+    "ipa": "[ta.ˈrik]",
+    "pos": "adj"
+  },
+  "上": {
+    "sl": "steng",
+    "source": "sl_tb",
+    "ipa": "[steŋ]",
+    "pos": "part"
+  },
+  "之上": {
+    "sl": "steng",
+    "source": "sl_tb",
+    "ipa": "[steŋ]",
+    "pos": "part"
+  },
+  "下": {
+    "sl": "vog",
+    "source": "sl_tb",
+    "ipa": "[voɡ]",
+    "pos": "part"
+  },
+  "之下": {
+    "sl": "vog",
+    "source": "sl_tb",
+    "ipa": "[voɡ]",
+    "pos": "part"
+  },
+  "里": {
+    "sl": "nang",
+    "source": "sl_tb",
+    "ipa": "[naŋ]",
+    "pos": "part"
+  },
+  "内": {
+    "sl": "nang",
+    "source": "sl_tb",
+    "ipa": "[naŋ]",
+    "pos": "part"
+  },
+  "之中": {
+    "sl": "nang",
+    "source": "sl_tb",
+    "ipa": "[naŋ]",
+    "pos": "part"
+  },
+  "里面": {
+    "sl": "nang",
+    "source": "sl_tb",
+    "ipa": "[naŋ]",
+    "pos": "part"
+  },
+  "外": {
+    "sl": "berun",
+    "source": "sl_op",
+    "ipa": "[be.ˈrun]",
+    "pos": "part"
+  },
+  "之外": {
+    "sl": "berun",
+    "source": "sl_op",
+    "ipa": "[be.ˈrun]",
+    "pos": "part"
+  },
+  "外面": {
+    "sl": "berun",
+    "source": "sl_op",
+    "ipa": "[be.ˈrun]",
+    "pos": "part"
+  },
+  "前": {
+    "sl": "pesh",
+    "source": "sl_op",
+    "ipa": "[peʃ]",
+    "pos": "part"
+  },
+  "之前": {
+    "sl": "pesh",
+    "source": "sl_op",
+    "ipa": "[peʃ]",
+    "pos": "part"
+  },
+  "后": {
+    "sl": "pas",
+    "source": "sl_op",
+    "ipa": "[pas]",
+    "pos": "part"
+  },
+  "之后": {
+    "sl": "pas",
+    "source": "sl_op",
+    "ipa": "[pas]",
+    "pos": "part"
+  },
+  "旁": {
+    "sl": "kanar",
+    "source": "sl_op",
+    "ipa": "[ka.ˈnar]",
+    "pos": "part"
+  },
+  "边": {
+    "sl": "kanar",
+    "source": "sl_op",
+    "ipa": "[ka.ˈnar]",
+    "pos": "part"
+  },
+  "畔": {
+    "sl": "kanar",
+    "source": "sl_op",
+    "ipa": "[ka.ˈnar]",
+    "pos": "part"
+  },
+  "旁边": {
+    "sl": "kanar",
+    "source": "sl_op",
+    "ipa": "[ka.ˈnar]",
+    "pos": "part"
+  },
+  "向": {
+    "sl": "la",
+    "source": "sl_tb",
+    "ipa": "[la]",
+    "pos": "part"
+  },
+  "朝": {
+    "sl": "la",
+    "source": "sl_tb",
+    "ipa": "[la]",
+    "pos": "part"
+  },
+  "若": {
+    "sl": "hagar",
+    "source": "sl_op",
+    "ipa": "[ha.ˈɡar]",
+    "pos": "part"
+  },
+  "如果": {
+    "sl": "hagar",
+    "source": "sl_op",
+    "ipa": "[ha.ˈɡar]",
+    "pos": "part"
+  },
+  "则": {
+    "sl": "da",
+    "source": "sl_tb",
+    "ipa": "[da]",
+    "pos": "part"
+  },
+  "便": {
+    "sl": "da",
+    "source": "sl_tb",
+    "ipa": "[da]",
+    "pos": "part"
+  },
+  "就": {
+    "sl": "da",
+    "source": "sl_tb",
+    "ipa": "[da]",
+    "pos": "part"
+  },
+  "已": {
+    "sl": "zin",
+    "source": "sl_tb",
+    "ipa": "[zin]",
+    "pos": "part"
+  },
+  "已经": {
+    "sl": "zin",
+    "source": "sl_tb",
+    "ipa": "[zin]",
+    "pos": "part"
+  },
+  "将": {
+    "sl": "xah",
+    "source": "sl_op",
+    "ipa": "[xah]",
+    "pos": "part"
+  },
+  "要": {
+    "sl": "xah",
+    "source": "sl_op",
+    "ipa": "[xah]",
+    "pos": "part"
+  },
+  "欲": {
+    "sl": "xah",
+    "source": "sl_op",
+    "ipa": "[xah]",
+    "pos": "part"
+  },
+  "终": {
+    "sl": "hargiz",
+    "source": "sl_op",
+    "ipa": "[har.ˈɡiz]",
+    "pos": "adv"
+  },
+  "终究": {
+    "sl": "hargiz",
+    "source": "sl_op",
+    "ipa": "[har.ˈɡiz]",
+    "pos": "adv"
+  },
+  "终于": {
+    "sl": "song",
+    "source": "sl_ot",
+    "ipa": "[soŋ]",
+    "pos": "adv"
+  },
+  "最后": {
+    "sl": "song",
+    "source": "sl_ot",
+    "ipa": "[soŋ]",
+    "pos": "adv"
+  },
+  "但": {
+    "sl": "hama",
+    "source": "sl_ar",
+    "ipa": "[ha.ˈma]",
+    "pos": "part"
+  },
+  "但是": {
+    "sl": "hama",
+    "source": "sl_ar",
+    "ipa": "[ha.ˈma]",
+    "pos": "part"
+  },
+  "然而": {
+    "sl": "hama",
+    "source": "sl_ar",
+    "ipa": "[ha.ˈma]",
+    "pos": "part"
+  },
+  "可是": {
+    "sl": "hama",
+    "source": "sl_ar",
+    "ipa": "[ha.ˈma]",
+    "pos": "part"
+  },
+  "亦": {
+    "sl": "kyang",
+    "source": "sl_tb",
+    "ipa": "[kjaŋ]",
+    "pos": "adv"
+  },
+  "也": {
+    "sl": "kyang",
+    "source": "sl_tb",
+    "ipa": "[kjaŋ]",
+    "pos": "adv"
+  },
+  "皆": {
+    "sl": "har",
+    "source": "sl_op",
+    "ipa": "[har]",
+    "pos": "adv"
+  },
+  "都": {
+    "sl": "har",
+    "source": "sl_op",
+    "ipa": "[har]",
+    "pos": "adv"
+  },
+  "每": {
+    "sl": "har",
+    "source": "sl_op",
+    "ipa": "[har]",
+    "pos": "adv"
+  },
+  "凡": {
+    "sl": "har",
+    "source": "sl_op",
+    "ipa": "[har]",
+    "pos": "adv"
+  },
+  "遥望": {
+    "sl": "ven",
+    "source": "sl_op",
+    "ipa": "[ven]",
+    "pos": "v"
+  },
+  "望": {
+    "sl": "ven",
+    "source": "sl_op",
+    "ipa": "[ven]",
+    "pos": "v"
+  },
+  "海": {
+    "sl": "darya",
+    "source": "sl_op",
+    "ipa": "[dar.ˈja]",
+    "pos": "n"
+  },
+  "沧海": {
+    "sl": "darya",
+    "source": "sl_op",
+    "ipa": "[dar.ˈja]",
+    "pos": "n"
+  },
+  "大海": {
+    "sl": "darya",
+    "source": "sl_op",
+    "ipa": "[dar.ˈja]",
+    "pos": "n"
+  },
+  "河": {
+    "sl": "chu",
+    "source": "sl_tb",
+    "ipa": "[tʃu]",
+    "pos": "n"
+  },
+  "江": {
+    "sl": "chu",
+    "source": "sl_tb",
+    "ipa": "[tʃu]",
+    "pos": "n"
+  },
+  "河流": {
+    "sl": "chu",
+    "source": "sl_tb",
+    "ipa": "[tʃu]",
+    "pos": "n"
+  },
+  "沙": {
+    "sl": "qum",
+    "source": "sl_ot",
+    "ipa": "[qum]",
+    "pos": "n"
+  },
+  "沙漠": {
+    "sl": "qum",
+    "source": "sl_ot",
+    "ipa": "[qum]",
+    "pos": "n"
+  },
+  "旷野": {
+    "sl": "dasht",
+    "source": "sl_op",
+    "ipa": "[daʃt]",
+    "pos": "n"
+  },
+  "荒原": {
+    "sl": "dasht",
+    "source": "sl_op",
+    "ipa": "[daʃt]",
+    "pos": "n"
+  },
+  "戈壁": {
+    "sl": "dasht",
+    "source": "sl_op",
+    "ipa": "[daʃt]",
+    "pos": "n"
+  },
+  "原": {
+    "sl": "tang",
+    "source": "sl_tb",
+    "ipa": "[taŋ]",
+    "pos": "n"
+  },
+  "草原": {
+    "sl": "tang",
+    "source": "sl_tb",
+    "ipa": "[taŋ]",
+    "pos": "n"
+  },
+  "原野": {
+    "sl": "tang",
+    "source": "sl_tb",
+    "ipa": "[taŋ]",
+    "pos": "n"
+  },
+  "平坝": {
+    "sl": "tang",
+    "source": "sl_tb",
+    "ipa": "[taŋ]",
+    "pos": "n"
+  },
+  "谷": {
+    "sl": "rong",
+    "source": "sl_tb",
+    "ipa": "[roŋ]",
+    "pos": "n"
+  },
+  "峡谷": {
+    "sl": "rong",
+    "source": "sl_tb",
+    "ipa": "[roŋ]",
+    "pos": "n"
+  },
+  "山谷": {
+    "sl": "rong",
+    "source": "sl_tb",
+    "ipa": "[roŋ]",
+    "pos": "n"
+  },
+  "冰": {
+    "sl": "yax",
+    "source": "sl_op",
+    "ipa": "[jax]",
+    "pos": "n"
+  },
+  "寒冰": {
+    "sl": "yax",
+    "source": "sl_op",
+    "ipa": "[jax]",
+    "pos": "n"
+  },
+  "冰川": {
+    "sl": "gangs",
+    "source": "sl_tb",
+    "ipa": "[ɡaŋs]",
+    "pos": "n"
+  },
+  "雪峰": {
+    "sl": "gangs",
+    "source": "sl_tb",
+    "ipa": "[ɡaŋs]",
+    "pos": "n"
+  },
+  "雾": {
+    "sl": "megh",
+    "source": "sl_op",
+    "ipa": "[meɣ]",
+    "pos": "n"
+  },
+  "山霭": {
+    "sl": "megh",
+    "source": "sl_op",
+    "ipa": "[meɣ]",
+    "pos": "n"
+  },
+  "星": {
+    "sl": "skar",
+    "source": "sl_tb",
+    "ipa": "[skar]",
+    "pos": "n"
+  },
+  "星辰": {
+    "sl": "skar",
+    "source": "sl_tb",
+    "ipa": "[skar]",
+    "pos": "n"
+  },
+  "光": {
+    "sl": "nur",
+    "source": "sl_ar",
+    "ipa": "[nur]",
+    "pos": "n"
+  },
+  "光辉": {
+    "sl": "nur",
+    "source": "sl_ar",
+    "ipa": "[nur]",
+    "pos": "n"
+  },
+  "影": {
+    "sl": "saya",
+    "source": "sl_op",
+    "ipa": "[sa.ˈja]",
+    "pos": "n"
+  },
+  "阴影": {
+    "sl": "saya",
+    "source": "sl_op",
+    "ipa": "[sa.ˈja]",
+    "pos": "n"
+  },
+  "声": {
+    "sl": "havaz",
+    "source": "sl_op",
+    "ipa": "[ha.ˈvaz]",
+    "pos": "n"
+  },
+  "音": {
+    "sl": "havaz",
+    "source": "sl_op",
+    "ipa": "[ha.ˈvaz]",
+    "pos": "n"
+  },
+  "声音": {
+    "sl": "havaz",
+    "source": "sl_op",
+    "ipa": "[ha.ˈvaz]",
+    "pos": "n"
+  },
+  "色": {
+    "sl": "rang",
+    "source": "sl_op",
+    "ipa": "[raŋ]",
+    "pos": "n"
+  },
+  "色彩": {
+    "sl": "rang",
+    "source": "sl_op",
+    "ipa": "[raŋ]",
+    "pos": "n"
+  },
+  "玉": {
+    "sl": "qash",
+    "source": "sl_ot",
+    "ipa": "[qaʃ]",
+    "pos": "n"
+  },
+  "碧玉": {
+    "sl": "qash",
+    "source": "sl_ot",
+    "ipa": "[qaʃ]",
+    "pos": "n"
+  },
+  "铁": {
+    "sl": "temur",
+    "source": "sl_ot",
+    "ipa": "[te.ˈmur]",
+    "pos": "n"
+  },
+  "铜": {
+    "sl": "baqir",
+    "source": "sl_ot",
+    "ipa": "[ba.ˈqir]",
+    "pos": "n"
+  },
+  "青铜": {
+    "sl": "baqir",
+    "source": "sl_ot",
+    "ipa": "[ba.ˈqir]",
+    "pos": "n"
+  },
+  "草": {
+    "sl": "giyah",
+    "source": "sl_op",
+    "ipa": "[ɡi.ˈjah]",
+    "pos": "n"
+  },
+  "芳草": {
+    "sl": "giyah",
+    "source": "sl_op",
+    "ipa": "[ɡi.ˈjah]",
+    "pos": "n"
+  },
+  "去": {
+    "sl": "dro",
+    "source": "sl_tb",
+    "ipa": "[dro]",
+    "pos": "v"
+  },
+  "往": {
+    "sl": "dro",
+    "source": "sl_tb",
+    "ipa": "[dro]",
+    "pos": "v"
+  },
+  "归": {
+    "sl": "yan",
+    "source": "sl_ot",
+    "ipa": "[jan]",
+    "pos": "v"
+  },
+  "还": {
+    "sl": "yan",
+    "source": "sl_ot",
+    "ipa": "[jan]",
+    "pos": "v"
+  },
+  "返回": {
+    "sl": "yan",
+    "source": "sl_ot",
+    "ipa": "[jan]",
+    "pos": "v"
+  },
+  "归来": {
+    "sl": "yan",
+    "source": "sl_ot",
+    "ipa": "[jan]",
+    "pos": "v"
+  },
+  "破": {
+    "sl": "buz",
+    "source": "sl_ot",
+    "ipa": "[buz]",
+    "pos": "v"
+  },
+  "摧": {
+    "sl": "buz",
+    "source": "sl_ot",
+    "ipa": "[buz]",
+    "pos": "v"
+  },
+  "毁": {
+    "sl": "buz",
+    "source": "sl_ot",
+    "ipa": "[buz]",
+    "pos": "v"
+  },
+  "击溃": {
+    "sl": "shikast",
+    "source": "sl_op",
+    "ipa": "[ʃi.ˈkast]",
+    "pos": "v"
+  },
+  "溃败": {
+    "sl": "shikast",
+    "source": "sl_op",
+    "ipa": "[ʃi.ˈkast]",
+    "pos": "v"
+  },
+  "败": {
+    "sl": "shikast",
+    "source": "sl_op",
+    "ipa": "[ʃi.ˈkast]",
+    "pos": "v"
+  },
+  "压": {
+    "sl": "bas",
+    "source": "sl_ot",
+    "ipa": "[bas]",
+    "pos": "v"
+  },
+  "镇": {
+    "sl": "bas",
+    "source": "sl_ot",
+    "ipa": "[bas]",
+    "pos": "v"
+  },
+  "覆": {
+    "sl": "bas",
+    "source": "sl_ot",
+    "ipa": "[bas]",
+    "pos": "v"
+  },
+  "穿": {
+    "sl": "tesh",
+    "source": "sl_ot",
+    "ipa": "[teʃ]",
+    "pos": "v"
+  },
+  "透": {
+    "sl": "tesh",
+    "source": "sl_ot",
+    "ipa": "[teʃ]",
+    "pos": "v"
+  },
+  "贯": {
+    "sl": "tesh",
+    "source": "sl_ot",
+    "ipa": "[teʃ]",
+    "pos": "v"
+  },
+  "听": {
+    "sl": "nyan",
+    "source": "sl_tb",
+    "ipa": "[njan]",
+    "pos": "v"
+  },
+  "闻": {
+    "sl": "nyan",
+    "source": "sl_tb",
+    "ipa": "[njan]",
+    "pos": "v"
+  },
+  "言": {
+    "sl": "zer",
+    "source": "sl_tb",
+    "ipa": "[zer]",
+    "pos": "v"
+  },
+  "说": {
+    "sl": "zer",
+    "source": "sl_tb",
+    "ipa": "[zer]",
+    "pos": "v"
+  },
+  "吟": {
+    "sl": "goy",
+    "source": "sl_op",
+    "ipa": "[ɡoj]",
+    "pos": "v"
+  },
+  "诵": {
+    "sl": "goy",
+    "source": "sl_op",
+    "ipa": "[ɡoj]",
+    "pos": "v"
+  },
+  "咏": {
+    "sl": "goy",
+    "source": "sl_op",
+    "ipa": "[ɡoj]",
+    "pos": "v"
+  },
+  "知": {
+    "sl": "bil",
+    "source": "sl_ot",
+    "ipa": "[bil]",
+    "pos": "v"
+  },
+  "晓": {
+    "sl": "bil",
+    "source": "sl_ot",
+    "ipa": "[bil]",
+    "pos": "v"
+  },
+  "懂": {
+    "sl": "bil",
+    "source": "sl_ot",
+    "ipa": "[bil]",
+    "pos": "v"
+  },
+  "知道": {
+    "sl": "bil",
+    "source": "sl_ot",
+    "ipa": "[bil]",
+    "pos": "v"
+  },
+  "思": {
+    "sl": "dran",
+    "source": "sl_tb",
+    "ipa": "[dran]",
+    "pos": "v"
+  },
+  "念": {
+    "sl": "dran",
+    "source": "sl_tb",
+    "ipa": "[dran]",
+    "pos": "v"
+  },
+  "忆": {
+    "sl": "dran",
+    "source": "sl_tb",
+    "ipa": "[dran]",
+    "pos": "v"
+  },
+  "思念": {
+    "sl": "dran",
+    "source": "sl_tb",
+    "ipa": "[dran]",
+    "pos": "v"
+  },
+  "飞": {
+    "sl": "vuch",
+    "source": "sl_ot",
+    "ipa": "[vutʃ]",
+    "pos": "v"
+  },
+  "翔": {
+    "sl": "vuch",
+    "source": "sl_ot",
+    "ipa": "[vutʃ]",
+    "pos": "v"
+  },
+  "落": {
+    "sl": "tush",
+    "source": "sl_ot",
+    "ipa": "[tuʃ]",
+    "pos": "v"
+  },
+  "降": {
+    "sl": "tush",
+    "source": "sl_ot",
+    "ipa": "[tuʃ]",
+    "pos": "v"
+  },
+  "坠": {
+    "sl": "tush",
+    "source": "sl_ot",
+    "ipa": "[tuʃ]",
+    "pos": "v"
+  },
+  "流": {
+    "sl": "bab",
+    "source": "sl_tb",
+    "ipa": "[bab]",
+    "pos": "v"
+  },
+  "淌": {
+    "sl": "bab",
+    "source": "sl_tb",
+    "ipa": "[bab]",
+    "pos": "v"
+  },
+  "照": {
+    "sl": "tab",
+    "source": "sl_op",
+    "ipa": "[tab]",
+    "pos": "v"
+  },
+  "映": {
+    "sl": "tab",
+    "source": "sl_op",
+    "ipa": "[tab]",
+    "pos": "v"
+  },
+  "满": {
+    "sl": "tol",
+    "source": "sl_ot",
+    "ipa": "[tol]",
+    "pos": "v"
+  },
+  "充盈": {
+    "sl": "tol",
+    "source": "sl_ot",
+    "ipa": "[tol]",
+    "pos": "v"
+  },
+  "生": {
+    "sl": "skeh",
+    "source": "sl_tb",
+    "ipa": "[skeh]",
+    "pos": "v"
+  },
+  "生长": {
+    "sl": "skeh",
+    "source": "sl_tb",
+    "ipa": "[skeh]",
+    "pos": "v"
+  },
+  "死": {
+    "sl": "shi",
+    "source": "sl_tb",
+    "ipa": "[ʃi]",
+    "pos": "v"
+  },
+  "逝": {
+    "sl": "shi",
+    "source": "sl_tb",
+    "ipa": "[ʃi]",
+    "pos": "v"
+  },
+  "亡": {
+    "sl": "shi",
+    "source": "sl_tb",
+    "ipa": "[ʃi]",
+    "pos": "v"
+  },
+  "他": {
+    "sl": "vo",
+    "source": "sl_op",
+    "ipa": "[vo]",
+    "pos": "pron"
+  },
+  "她": {
+    "sl": "mo",
+    "source": "sl_tb",
+    "ipa": "[mo]",
+    "pos": "pron"
+  },
+  "它": {
+    "sl": "de",
+    "source": "sl_tb",
+    "ipa": "[de]",
+    "pos": "pron"
+  },
+  "我们": {
+    "sl": "menlar",
+    "source": "sl_ot",
+    "ipa": "[men.ˈlar]",
+    "pos": "pron"
+  },
+  "你们": {
+    "sl": "senlar",
+    "source": "sl_ot",
+    "ipa": "[sen.ˈlar]",
+    "pos": "pron"
+  },
+  "他们": {
+    "sl": "volar",
+    "source": "sl_ot",
+    "ipa": "[vo.ˈlar]",
+    "pos": "pron"
+  },
+  "她们": {
+    "sl": "molar",
+    "source": "sl_ot",
+    "ipa": "[mo.ˈlar]",
+    "pos": "pron"
+  },
+  "它们": {
+    "sl": "delar",
+    "source": "sl_ot",
+    "ipa": "[de.ˈlar]",
+    "pos": "pron"
+  },
+  "心": {
+    "sl": "sning",
+    "source": "sl_tb",
+    "ipa": "[sniŋ]",
+    "pos": "n"
+  },
+  "心脏": {
+    "sl": "sning",
+    "source": "sl_tb",
+    "ipa": "[sniŋ]",
+    "pos": "n"
+  },
+  "心扉": {
+    "sl": "dil",
+    "source": "sl_op",
+    "ipa": "[dil]",
+    "pos": "n"
+  },
+  "情怀": {
+    "sl": "dil",
+    "source": "sl_op",
+    "ipa": "[dil]",
+    "pos": "n"
+  },
+  "眼": {
+    "sl": "mig",
+    "source": "sl_tb",
+    "ipa": "[miɡ]",
+    "pos": "n"
+  },
+  "目": {
+    "sl": "mig",
+    "source": "sl_tb",
+    "ipa": "[miɡ]",
+    "pos": "n"
+  },
+  "眼睛": {
+    "sl": "mig",
+    "source": "sl_tb",
+    "ipa": "[miɡ]",
+    "pos": "n"
+  },
+  "手": {
+    "sl": "lag",
+    "source": "sl_tb",
+    "ipa": "[laɡ]",
+    "pos": "n"
+  },
+  "掌": {
+    "sl": "lag",
+    "source": "sl_tb",
+    "ipa": "[laɡ]",
+    "pos": "n"
+  },
+  "血": {
+    "sl": "xun",
+    "source": "sl_op",
+    "ipa": "[xun]",
+    "pos": "n"
+  },
+  "鲜血": {
+    "sl": "xun",
+    "source": "sl_op",
+    "ipa": "[xun]",
+    "pos": "n"
+  },
+  "梦": {
+    "sl": "xab",
+    "source": "sl_op",
+    "ipa": "[xab]",
+    "pos": "n"
+  },
+  "梦境": {
+    "sl": "xab",
+    "source": "sl_op",
+    "ipa": "[xab]",
+    "pos": "n"
+  },
+  "泪": {
+    "sl": "hashk",
+    "source": "sl_op",
+    "ipa": "[haʃk]",
+    "pos": "n"
+  },
+  "眼泪": {
+    "sl": "hashk",
+    "source": "sl_op",
+    "ipa": "[haʃk]",
+    "pos": "n"
+  },
+  "孤": {
+    "sl": "tanha",
+    "source": "sl_op",
+    "ipa": "[tan.ˈha]",
+    "pos": "adj"
+  },
+  "独": {
+    "sl": "tanha",
+    "source": "sl_op",
+    "ipa": "[tan.ˈha]",
+    "pos": "adj"
+  },
+  "孤独": {
+    "sl": "tanha",
+    "source": "sl_op",
+    "ipa": "[tan.ˈha]",
+    "pos": "adj"
+  },
+  "寒": {
+    "sl": "grang",
+    "source": "sl_tb",
+    "ipa": "[ɡraŋ]",
+    "pos": "adj"
+  },
+  "冷": {
+    "sl": "grang",
+    "source": "sl_tb",
+    "ipa": "[ɡraŋ]",
+    "pos": "adj"
+  },
+  "寒冷": {
+    "sl": "grang",
+    "source": "sl_tb",
+    "ipa": "[ɡraŋ]",
+    "pos": "adj"
+  },
+  "深": {
+    "sl": "tering",
+    "source": "sl_ot",
+    "ipa": "[te.ˈriŋ]",
+    "pos": "adj"
+  },
+  "幽深": {
+    "sl": "tering",
+    "source": "sl_ot",
+    "ipa": "[te.ˈriŋ]",
+    "pos": "adj"
+  },
+  "空": {
+    "sl": "stong",
+    "source": "sl_tb",
+    "ipa": "[stoŋ]",
+    "pos": "adj"
+  },
+  "虚空": {
+    "sl": "stong",
+    "source": "sl_tb",
+    "ipa": "[stoŋ]",
+    "pos": "adj"
+  },
+  "军": {
+    "sl": "cherig",
+    "source": "sl_ot",
+    "ipa": "[tʃe.ˈriɡ]",
+    "pos": "n"
+  },
+  "兵": {
+    "sl": "cherig",
+    "source": "sl_ot",
+    "ipa": "[tʃe.ˈriɡ]",
+    "pos": "n"
+  },
+  "军队": {
+    "sl": "cherig",
+    "source": "sl_ot",
+    "ipa": "[tʃe.ˈriɡ]",
+    "pos": "n"
+  },
+  "马": {
+    "sl": "hasp",
+    "source": "sl_op",
+    "ipa": "[hasp]",
+    "pos": "n"
+  },
+  "骏马": {
+    "sl": "hasp",
+    "source": "sl_op",
+    "ipa": "[hasp]",
+    "pos": "n"
+  },
+  "剑": {
+    "sl": "shamshir",
+    "source": "sl_op",
+    "ipa": "[ʃam.ˈʃir]",
+    "pos": "n"
+  },
+  "长剑": {
+    "sl": "shamshir",
+    "source": "sl_op",
+    "ipa": "[ʃam.ˈʃir]",
+    "pos": "n"
+  },
+  "刀": {
+    "sl": "qilich",
+    "source": "sl_ot",
+    "ipa": "[qi.ˈlitʃ]",
+    "pos": "n"
+  },
+  "弯刀": {
+    "sl": "qilich",
+    "source": "sl_ot",
+    "ipa": "[qi.ˈlitʃ]",
+    "pos": "n"
+  },
+  "甲": {
+    "sl": "zirih",
+    "source": "sl_op",
+    "ipa": "[zi.ˈrih]",
+    "pos": "n"
+  },
+  "铠甲": {
+    "sl": "zirih",
+    "source": "sl_op",
+    "ipa": "[zi.ˈrih]",
+    "pos": "n"
+  },
+  "战": {
+    "sl": "jang",
+    "source": "sl_op",
+    "ipa": "[tɕaŋ]",
+    "pos": "n"
+  },
+  "征战": {
+    "sl": "jang",
+    "source": "sl_op",
+    "ipa": "[tɕaŋ]",
+    "pos": "n"
+  },
+  "塞": {
+    "sl": "qala",
+    "source": "sl_ar",
+    "ipa": "[qa.ˈla]",
+    "pos": "n"
+  },
+  "要塞": {
+    "sl": "qala",
+    "source": "sl_ar",
+    "ipa": "[qa.ˈla]",
+    "pos": "n"
+  },
+  "边塞": {
+    "sl": "qala",
+    "source": "sl_ar",
+    "ipa": "[qa.ˈla]",
+    "pos": "n"
+  },
+  "关": {
+    "sl": "zong",
+    "source": "sl_tb",
+    "ipa": "[zoŋ]",
+    "pos": "n"
+  },
+  "关隘": {
+    "sl": "zong",
+    "source": "sl_tb",
+    "ipa": "[zoŋ]",
+    "pos": "n"
+  },
+  "布津": {
+    "sl": "Bukinh",
+    "source": "sl_loan",
+    "ipa": "[bukinh]",
+    "pos": "prop"
+  },
+  "布津市": {
+    "sl": "Bukinh",
+    "source": "sl_loan",
+    "ipa": "[bukinh]",
+    "pos": "prop"
+  },
+  "伊巴什省": {
+    "sl": "Yibash",
+    "source": "sl_loan",
+    "ipa": "[i.ˈbaʃ]",
+    "pos": "prop"
+  },
+  "阿比及": {
+    "sl": "Abij",
+    "source": "sl_loan",
+    "ipa": "[abitɕ]",
+    "pos": "prop"
+  },
+  "阿比及省": {
+    "sl": "Abij",
+    "source": "sl_loan",
+    "ipa": "[abitɕ]",
+    "pos": "prop"
+  },
+  "日萨克": {
+    "sl": "Risak",
+    "source": "sl_loan",
+    "ipa": "[risak]",
+    "pos": "prop"
+  },
+  "日萨克省": {
+    "sl": "Risak",
+    "source": "sl_loan",
+    "ipa": "[risak]",
+    "pos": "prop"
+  },
+  "那佑禾": {
+    "sl": "Naoyuhe",
+    "source": "sl_loan",
+    "ipa": "[naojuhe]",
+    "pos": "prop"
+  },
+  "那佑禾省": {
+    "sl": "Naoyuhe",
+    "source": "sl_loan",
+    "ipa": "[naojuhe]",
+    "pos": "prop"
+  },
+  "伊巴沙德": {
+    "sl": "Ybashad",
+    "source": "sl_loan",
+    "ipa": "[ibaʃad]",
+    "pos": "prop"
+  },
+  "伊巴沙德州": {
+    "sl": "Ybashad",
+    "source": "sl_loan",
+    "ipa": "[ibaʃad]",
+    "pos": "prop"
+  },
+  "米斯州": {
+    "sl": "Mith",
+    "source": "sl_loan",
+    "ipa": "[mith]",
+    "pos": "prop"
+  },
+  "北城": {
+    "sl": "Becharm",
+    "source": "sl_loan",
+    "ipa": "[betʃarm]",
+    "pos": "prop"
+  },
+  "阿北": {
+    "sl": "Apei",
+    "source": "sl_loan",
+    "ipa": "[apej]",
+    "pos": "prop"
+  },
+  "阿北市": {
+    "sl": "Apei",
+    "source": "sl_loan",
+    "ipa": "[apej]",
+    "pos": "prop"
+  },
+  "阿南": {
+    "sl": "Anum",
+    "source": "sl_loan",
+    "ipa": "[anum]",
+    "pos": "prop"
+  },
+  "阿南市": {
+    "sl": "Anum",
+    "source": "sl_loan",
+    "ipa": "[anum]",
+    "pos": "prop"
+  },
+  "阿中港": {
+    "sl": "Azon",
+    "source": "sl_loan",
+    "ipa": "[azon]",
+    "pos": "prop"
+  },
+  "阿龙市": {
+    "sl": "A-Lone",
+    "source": "sl_loan",
+    "ipa": "[alone]",
+    "pos": "prop"
+  },
+  "哈比夏": {
+    "sl": "Habihia",
+    "source": "sl_loan",
+    "ipa": "[habihja]",
+    "pos": "prop"
+  },
+  "哈比夏市": {
+    "sl": "Habihia",
+    "source": "sl_loan",
+    "ipa": "[habihja]",
+    "pos": "prop"
+  },
+  "哈比下": {
+    "sl": "Habihia",
+    "source": "sl_loan",
+    "ipa": "[habihja]",
+    "pos": "prop"
+  },
+  "寇口港": {
+    "sl": "Kokoi",
+    "source": "sl_loan",
+    "ipa": "[kokoj]",
+    "pos": "prop"
+  },
+  "寇口": {
+    "sl": "Kokoi",
+    "source": "sl_loan",
+    "ipa": "[kokoj]",
+    "pos": "prop"
+  },
+  "厅合港": {
+    "sl": "Timhey",
+    "source": "sl_loan",
+    "ipa": "[timhej]",
+    "pos": "prop"
+  },
+  "厅和港": {
+    "sl": "Timhey",
+    "source": "sl_loan",
+    "ipa": "[timhej]",
+    "pos": "prop"
+  },
+  "南境口": {
+    "sl": "Namkimoy",
+    "source": "sl_loan",
+    "ipa": "[namkimoj]",
+    "pos": "prop"
+  },
+  "欧内德搜": {
+    "sl": "Onedso",
+    "source": "sl_loan",
+    "ipa": "[onedso]",
+    "pos": "prop"
+  },
+  "欧内德搜市": {
+    "sl": "Onedso",
+    "source": "sl_loan",
+    "ipa": "[onedso]",
+    "pos": "prop"
+  },
+  "索尼招玛": {
+    "sl": "Sonizoma",
+    "source": "sl_loan",
+    "ipa": "[sonizoma]",
+    "pos": "prop"
+  },
+  "索尼招玛市": {
+    "sl": "Sonizoma",
+    "source": "sl_loan",
+    "ipa": "[sonizoma]",
+    "pos": "prop"
+  },
+  "瓦勒塔": {
+    "sl": "Waleta",
+    "source": "sl_loan",
+    "ipa": "[waleta]",
+    "pos": "prop"
+  },
+  "峡霖": {
+    "sl": "Hialim",
+    "source": "sl_loan",
+    "ipa": "[hjalim]",
+    "pos": "prop"
+  },
+  "峡霖市": {
+    "sl": "Hialim",
+    "source": "sl_loan",
+    "ipa": "[hjalim]",
+    "pos": "prop"
+  },
+  "序才艾伦": {
+    "sl": "Sukaiilum",
+    "source": "sl_loan",
+    "ipa": "[sukajilum]",
+    "pos": "prop"
+  },
+  "序才艾伦市": {
+    "sl": "Sukaiilum",
+    "source": "sl_loan",
+    "ipa": "[sukajilum]",
+    "pos": "prop"
+  },
+  "伊洛特尔萨": {
+    "sl": "Ylotersa",
+    "source": "sl_loan",
+    "ipa": "[ilotersa]",
+    "pos": "prop"
+  },
+  "伊蒂库奥": {
+    "sl": "Itikuo",
+    "source": "sl_loan",
+    "ipa": "[itikuo]",
+    "pos": "prop"
+  },
+  "伊提库奥": {
+    "sl": "Itikuo",
+    "source": "sl_loan",
+    "ipa": "[itikuo]",
+    "pos": "prop"
+  },
+  "伊布因": {
+    "sl": "Ibuyn",
+    "source": "sl_loan",
+    "ipa": "[ibujn]",
+    "pos": "prop"
+  },
+  "伊布因港": {
+    "sl": "Votam Ibuyn",
+    "source": "sl_lex",
+    "ipa": "[vo.ˈtam ibujn]",
+    "pos": "prop"
+  },
+  "大草原城": {
+    "sl": "Baliq Tang Vulugh",
+    "source": "sl_ot",
+    "ipa": "[ba.ˈliq taŋ vu.ˈluɣ]",
+    "pos": "prop"
+  },
+  "阿耶否斯区": {
+    "sl": "Ayephis",
+    "source": "sl_loan",
+    "ipa": "[ajephis]",
+    "pos": "prop"
+  },
+  "鄂度吉安基区": {
+    "sl": "Edugianj",
+    "source": "sl_loan",
+    "ipa": "[eduɡjantɕ]",
+    "pos": "prop"
+  },
+  "鄂度吉安基要塞": {
+    "sl": "Qala Edugianj",
+    "source": "sl_ar",
+    "ipa": "[qa.ˈla eduɡjantɕ]",
+    "pos": "prop"
+  },
+  "俄定莱区": {
+    "sl": "Edinlaih",
+    "source": "sl_loan",
+    "ipa": "[edinlajh]",
+    "pos": "prop"
+  },
+  "伊巴什格因": {
+    "sl": "Ibashegin",
+    "source": "sl_loan",
+    "ipa": "[ibaʃeɡin]",
+    "pos": "prop"
+  },
+  "乌要斯镇": {
+    "sl": "Uyaos",
+    "source": "sl_loan",
+    "ipa": "[ujaos]",
+    "pos": "prop"
+  },
+  "沃立布镇": {
+    "sl": "Uolib",
+    "source": "sl_loan",
+    "ipa": "[uolib]",
+    "pos": "prop"
+  },
+  "阿多尔镇": {
+    "sl": "Adoal",
+    "source": "sl_loan",
+    "ipa": "[ado̯al]",
+    "pos": "prop"
+  },
+  "伊尔格那斯镇": {
+    "sl": "Ilgnehs",
+    "source": "sl_loan",
+    "ipa": "[ilɡnehs]",
+    "pos": "prop"
+  },
+  "欧布那姆镇": {
+    "sl": "Obnam",
+    "source": "sl_loan",
+    "ipa": "[obnam]",
+    "pos": "prop"
+  },
+  "因枚都镇": {
+    "sl": "Inimedow",
+    "source": "sl_loan",
+    "ipa": "[inimedow]",
+    "pos": "prop"
+  },
+  "纳奇兹汗": {
+    "sl": "Ngaqiz han",
+    "source": "sl_loan",
+    "ipa": "[ŋaqiz han]",
+    "pos": "prop"
+  },
+  "纳其兹汗": {
+    "sl": "Ngaqiz han",
+    "source": "sl_loan",
+    "ipa": "[ŋaqiz han]",
+    "pos": "prop"
+  },
+  "阿勒米斯": {
+    "sl": "Alemic",
+    "source": "sl_loan",
+    "ipa": "[alemits]",
+    "pos": "prop"
+  },
+  "阿岜特": {
+    "sl": "Abiat",
+    "source": "sl_loan",
+    "ipa": "[abjat]",
+    "pos": "prop"
+  },
+  "南戈里": {
+    "sl": "Namgelim",
+    "source": "sl_loan",
+    "ipa": "[namɡelim]",
+    "pos": "prop"
+  },
+  "南戈里城": {
+    "sl": "Baliq Namgelim",
+    "source": "sl_ot",
+    "ipa": "[ba.ˈliq namɡelim]",
+    "pos": "prop"
+  },
+  "努基城": {
+    "sl": "Baliq Nuki",
+    "source": "sl_ot",
+    "ipa": "[ba.ˈliq nuki]",
+    "pos": "prop"
+  },
+  "巴次瑞安": {
+    "sl": "Bactria",
+    "source": "sl_loan",
+    "ipa": "[batstrja]",
+    "pos": "prop"
+  },
+  "巴次瑞安城": {
+    "sl": "Baliq Bactria",
+    "source": "sl_ot",
+    "ipa": "[ba.ˈliq batstrja]",
+    "pos": "prop"
+  },
+  "萨木尔喀": {
+    "sl": "Samrka",
+    "source": "sl_loan",
+    "ipa": "[samrka]",
+    "pos": "prop"
+  },
+  "撒施涅": {
+    "sl": "Sashnie",
+    "source": "sl_loan",
+    "ipa": "[saʃnie]",
+    "pos": "prop"
+  },
+  "衲居尔洼": {
+    "sl": "Nadul",
+    "source": "sl_loan",
+    "ipa": "[nadul]",
+    "pos": "prop"
+  },
+  "俄赤纳伊": {
+    "sl": "Echnay",
+    "source": "sl_loan",
+    "ipa": "[etʃnaj]",
+    "pos": "prop"
+  },
+  "卡拉库姆": {
+    "sl": "Kalakum",
+    "source": "sl_loan",
+    "ipa": "[kalakum]",
+    "pos": "prop"
+  },
+  "额穆山": {
+    "sl": "Tagh Ngemuw",
+    "source": "sl_ot",
+    "ipa": "[taɣ ŋemuw]",
+    "pos": "prop"
+  },
+  "俄道耕禾山": {
+    "sl": "Edaogenh",
+    "source": "sl_loan",
+    "ipa": "[edaoɡenh]",
+    "pos": "prop"
+  },
+  "萨尔卡山": {
+    "sl": "Tagh Salk",
+    "source": "sl_ot",
+    "ipa": "[taɣ salk]",
+    "pos": "prop"
+  },
+  "雅利切夫山脉": {
+    "sl": "Tagh Ialiqeif",
+    "source": "sl_ot",
+    "ipa": "[taɣ jaliqejf]",
+    "pos": "prop"
+  },
+  "俄谭斐普草原": {
+    "sl": "Tang Etanfeip",
+    "source": "sl_tb",
+    "ipa": "[taŋ etanfejp]",
+    "pos": "prop"
+  },
+  "埃达多亚沙漠": {
+    "sl": "Qum Edadoah",
+    "source": "sl_ot",
+    "ipa": "[qum edado̯ah]",
+    "pos": "prop"
+  },
+  "图兰平原": {
+    "sl": "Tang Turan",
+    "source": "sl_tb",
+    "ipa": "[taŋ turan]",
+    "pos": "prop"
+  },
+  "里海沿岸低地": {
+    "sl": "Ngauhiahil",
+    "source": "sl_loan",
+    "ipa": "[ŋawhjahil]",
+    "pos": "prop"
+  },
+  "伊巴米诺": {
+    "sl": "Ibamino",
+    "source": "sl_loan",
+    "ipa": "[ibamino]",
+    "pos": "prop"
+  },
+  "乌玛赫": {
+    "sl": "Umah",
+    "source": "sl_loan",
+    "ipa": "[umah]",
+    "pos": "prop"
+  },
+  "额赫纳什": {
+    "sl": "Ehnesh",
+    "source": "sl_loan",
+    "ipa": "[ehneʃ]",
+    "pos": "prop"
+  },
+  "阿比希": {
+    "sl": "A'bij",
+    "source": "sl_loan",
+    "ipa": "[aʔ.ˈbitɕ]",
+    "pos": "prop"
+  },
+  "安斯塔吉亚": {
+    "sl": "Anstagia",
+    "source": "sl_loan",
+    "ipa": "[anstaɡja]",
+    "pos": "prop"
+  },
+  "奥特斯拉诺": {
+    "sl": "Auteslano",
+    "source": "sl_loan",
+    "ipa": "[awteslano]",
+    "pos": "prop"
+  },
+  "帕那卡莲": {
+    "sl": "Panakalyn",
+    "source": "sl_loan",
+    "ipa": "[panakalin]",
+    "pos": "prop"
+  },
+  "纳萨尼亚": {
+    "sl": "Nasania",
+    "source": "sl_loan",
+    "ipa": "[nasanja]",
+    "pos": "prop"
+  },
+  "阿维拉斯": {
+    "sl": "Aweras",
+    "source": "sl_loan",
+    "ipa": "[aweras]",
+    "pos": "prop"
+  },
+  "阿墨斯": {
+    "sl": "Amos",
+    "source": "sl_loan",
+    "ipa": "[amos]",
+    "pos": "prop"
+  },
+  "尼兹赫儿科夷母": {
+    "sl": "Nizhnerkoim",
+    "source": "sl_loan",
+    "ipa": "[nidʒnerkojm]",
+    "pos": "prop"
+  },
+  "伊亚利切夫": {
+    "sl": "Ialiqief",
+    "source": "sl_loan",
+    "ipa": "[jaliqief]",
+    "pos": "prop"
+  },
+  "哈穆": {
+    "sl": "Hamu",
+    "source": "sl_loan",
+    "ipa": "[hamu]",
+    "pos": "prop"
+  },
+  "摩尔西耶": {
+    "sl": "Morxye",
+    "source": "sl_loan",
+    "ipa": "[morxje]",
+    "pos": "prop"
+  },
+  "阿拉汉": {
+    "sl": "Alahan",
+    "source": "sl_loan",
+    "ipa": "[alahan]",
+    "pos": "prop"
+  },
+  "阿麦金": {
+    "sl": "Amaijin",
+    "source": "sl_loan",
+    "ipa": "[amajtɕin]",
+    "pos": "prop"
+  },
+  "伊别勒·阿麦金": {
+    "sl": "Ibiel Amaijin",
+    "source": "sl_loan",
+    "ipa": "[ibiel amajtɕin]",
+    "pos": "prop"
+  },
+  "艾得·艾金": {
+    "sl": "Eid Aijin",
+    "source": "sl_loan",
+    "ipa": "[ejd ajtɕin]",
+    "pos": "prop"
+  },
+  "额佐瑙赤·洪图拉颜": {
+    "sl": "Ehzobnauhc Ontuleyan",
+    "source": "sl_loan",
+    "ipa": "[ehzobnawhts ontulejan]",
+    "pos": "prop"
+  },
+  "额佐瑙赤": {
+    "sl": "Ehzobnauhc",
+    "source": "sl_loan",
+    "ipa": "[ehzobnawhts]",
+    "pos": "prop"
+  },
+  "洪图拉颜": {
+    "sl": "Ontuleyan",
+    "source": "sl_loan",
+    "ipa": "[ontulejan]",
+    "pos": "prop"
+  },
+  "奥古奈吉·洪图拉颜": {
+    "sl": "Ougnaij Ontuleyan",
+    "source": "sl_loan",
+    "ipa": "[owɡnajtɕ ontulejan]",
+    "pos": "prop"
+  },
+  "阿米纳·奈曼·洪图拉颜": {
+    "sl": "Amina Naman Ontuleyan",
+    "source": "sl_loan",
+    "ipa": "[amina naman ontulejan]",
+    "pos": "prop"
+  },
+  "塔里·洪图拉颜": {
+    "sl": "Tali Ontuleyan",
+    "source": "sl_loan",
+    "ipa": "[tali ontulejan]",
+    "pos": "prop"
+  },
+  "兹尔喀帕·洪图拉颜": {
+    "sl": "Zilkapaa Ontuleyan",
+    "source": "sl_loan",
+    "ipa": "[zilkapaa ontulejan]",
+    "pos": "prop"
+  },
+  "瓦涅实": {
+    "sl": "Vnnehs",
+    "source": "sl_loan",
+    "ipa": "[vnnehs]",
+    "pos": "prop"
+  },
+  "伊达姆": {
+    "sl": "Ngidam",
+    "source": "sl_loan",
+    "ipa": "[ŋidam]",
+    "pos": "prop"
+  },
+  "埃拉蒙": {
+    "sl": "Iramum",
+    "source": "sl_loan",
+    "ipa": "[iramum]",
+    "pos": "prop"
+  },
+  "梵多婆罗耶": {
+    "sl": "Vabdopuere",
+    "source": "sl_loan",
+    "ipa": "[vabdopuere]",
+    "pos": "prop"
+  },
+  "阿尔瑙": {
+    "sl": "Alnaw",
+    "source": "sl_loan",
+    "ipa": "[alnaw]",
+    "pos": "prop"
+  },
+  "乌国芝": {
+    "sl": "Ugozh",
+    "source": "sl_loan",
+    "ipa": "[uɡodʒ]",
+    "pos": "prop"
+  },
+  "忒及": {
+    "sl": "Teij",
+    "source": "sl_loan",
+    "ipa": "[tejtɕ]",
+    "pos": "prop"
+  },
+  "欧达查": {
+    "sl": "Odacha",
+    "source": "sl_loan",
+    "ipa": "[odatʃa]",
+    "pos": "prop"
+  },
+  "埃比什伊撒": {
+    "sl": "Ebyshysa",
+    "source": "sl_loan",
+    "ipa": "[ebiʃisa]",
+    "pos": "prop"
+  },
+  "阿韦克格": {
+    "sl": "Awekeg",
+    "source": "sl_loan",
+    "ipa": "[awekeɡ]",
+    "pos": "prop"
+  },
+  "舍维": {
+    "sl": "Shevi",
+    "source": "sl_loan",
+    "ipa": "[ʃevi]",
+    "pos": "prop"
+  },
+  "奥赫伊沙胡": {
+    "sl": "Ohishahu",
+    "source": "sl_loan",
+    "ipa": "[ohiʃahu]",
+    "pos": "prop"
+  },
+  "柯维尼": {
+    "sl": "Cowini",
+    "source": "sl_loan",
+    "ipa": "[tsowini]",
+    "pos": "prop"
+  },
+  "拜特": {
+    "sl": "Byte",
+    "source": "sl_loan",
+    "ipa": "[bite]",
+    "pos": "prop"
+  },
+  "乌达比库": {
+    "sl": "Udabiku",
+    "source": "sl_loan",
+    "ipa": "[udabiku]",
+    "pos": "prop"
+  },
+  "弗拉里": {
+    "sl": "Vulari",
+    "source": "sl_loan",
+    "ipa": "[vulari]",
+    "pos": "prop"
+  },
+  "阿莫索克欧": {
+    "sl": "Amosocho",
+    "source": "sl_loan",
+    "ipa": "[amosotʃo]",
+    "pos": "prop"
+  },
+  "迪卡": {
+    "sl": "Dica",
+    "source": "sl_loan",
+    "ipa": "[ditsa]",
+    "pos": "prop"
+  },
+  "克欧比列罗": {
+    "sl": "Cobilelo",
+    "source": "sl_loan",
+    "ipa": "[tsobilelo]",
+    "pos": "prop"
+  },
+  "瓦姆": {
+    "sl": "Vamu",
+    "source": "sl_loan",
+    "ipa": "[vamu]",
+    "pos": "prop"
+  },
+  "利胡荷": {
+    "sl": "Lihuhe",
+    "source": "sl_loan",
+    "ipa": "[lihuhe]",
+    "pos": "prop"
+  },
+  "基侯": {
+    "sl": "Giho",
+    "source": "sl_loan",
+    "ipa": "[ɡiho]",
+    "pos": "prop"
+  },
+  "贾玛尔": {
+    "sl": "Jamal",
+    "source": "sl_loan",
+    "ipa": "[tɕamal]",
+    "pos": "prop"
+  },
+  "卡西姆": {
+    "sl": "Qasem",
+    "source": "sl_loan",
+    "ipa": "[qasem]",
+    "pos": "prop"
+  },
+  "奥提雅德": {
+    "sl": "Outiad",
+    "source": "sl_loan",
+    "ipa": "[owtjad]",
+    "pos": "prop"
+  },
+  "里撒尼": {
+    "sl": "Lisamin",
+    "source": "sl_loan",
+    "ipa": "[lisamin]",
+    "pos": "prop"
+  },
+  "艾达得·艾金": {
+    "sl": "Eidadre Aijin",
+    "source": "sl_loan",
+    "ipa": "[ejdadre ajtɕin]",
+    "pos": "prop"
+  },
+  "赫思那": {
+    "sl": "Hesna",
+    "source": "sl_loan",
+    "ipa": "[hesna]",
+    "pos": "prop"
+  },
+  "阿莫西诺斯": {
+    "sl": "Amoxnos",
+    "source": "sl_loan",
+    "ipa": "[amoxnos]",
+    "pos": "prop"
+  },
+  "艾萨克": {
+    "sl": "Aisake",
+    "source": "sl_loan",
+    "ipa": "[ajsake]",
+    "pos": "prop"
+  },
+  "伊术句格·斡扎兹": {
+    "sl": "Ishugiug Ngozhaz",
+    "source": "sl_loan",
+    "ipa": "[iʃuɡjuɡ ŋodʒaz]",
+    "pos": "prop"
+  },
+  "纳合热艾吉·斡扎兹": {
+    "sl": "Nahreaij Ngozhaz",
+    "source": "sl_loan",
+    "ipa": "[nahreajtɕ ŋodʒaz]",
+    "pos": "prop"
+  },
+  "斡扎兹": {
+    "sl": "Ngozhaz",
+    "source": "sl_loan",
+    "ipa": "[ŋodʒaz]",
+    "pos": "prop"
+  },
+  "阿术卜": {
+    "sl": "Azhub",
+    "source": "sl_loan",
+    "ipa": "[adʒub]",
+    "pos": "prop"
+  },
+  "阿拉米斯": {
+    "sl": "Al'amic",
+    "source": "sl_loan",
+    "ipa": "[al.ˈʔamits]",
+    "pos": "prop"
+  },
+  "乌敦": {
+    "sl": "Udom",
+    "source": "sl_loan",
+    "ipa": "[udom]",
+    "pos": "prop"
+  },
+  "珀拉夫": {
+    "sl": "Polafuw",
+    "source": "sl_loan",
+    "ipa": "[polafuw]",
+    "pos": "prop"
+  },
+  "祖门": {
+    "sl": "Zoomun",
+    "source": "sl_loan",
+    "ipa": "[zoomun]",
+    "pos": "prop"
+  },
+  "法尔塞": {
+    "sl": "Ferse",
+    "source": "sl_loan",
+    "ipa": "[ferse]",
+    "pos": "prop"
+  },
+  "沃尔萨斯": {
+    "sl": "Volsass",
+    "source": "sl_loan",
+    "ipa": "[volsass]",
+    "pos": "prop"
+  },
+  "伽瓦": {
+    "sl": "Java",
+    "source": "sl_loan",
+    "ipa": "[tɕava]",
+    "pos": "prop"
+  },
+  "阿尔那科": {
+    "sl": "Ayrnak",
+    "source": "sl_loan",
+    "ipa": "[ajrnak]",
+    "pos": "prop"
+  },
+  "威西科": {
+    "sl": "Willxic",
+    "source": "sl_loan",
+    "ipa": "[willxits]",
+    "pos": "prop"
+  },
+  "雅吉思": {
+    "sl": "Yagis",
+    "source": "sl_loan",
+    "ipa": "[jaɡis]",
+    "pos": "prop"
+  },
+  "斛律恩": {
+    "sl": "Hulvn",
+    "source": "sl_loan",
+    "ipa": "[hulvn]",
+    "pos": "prop"
+  },
+  "朔甫": {
+    "sl": "Shofuw",
+    "source": "sl_loan",
+    "ipa": "[ʃofuw]",
+    "pos": "prop"
+  },
+  "布伽诺": {
+    "sl": "Bugiano",
+    "source": "sl_loan",
+    "ipa": "[buɡjano]",
+    "pos": "prop"
+  },
+  "吡兹诺": {
+    "sl": "Bizno",
+    "source": "sl_loan",
+    "ipa": "[bizno]",
+    "pos": "prop"
+  },
+  "崔柯夫": {
+    "sl": "Cuikeffu",
+    "source": "sl_loan",
+    "ipa": "[tsuikeffu]",
+    "pos": "prop"
+  },
+  "伊奈巴什·热伊斯": {
+    "sl": "Inaibsh Reis",
+    "source": "sl_loan",
+    "ipa": "[inajbʃ rejs]",
+    "pos": "prop"
+  },
+  "贺陆合": {
+    "sl": "Heluhe",
+    "source": "sl_loan",
+    "ipa": "[heluhe]",
+    "pos": "prop"
+  },
+  "夏那杜": {
+    "sl": "Xanadu",
+    "source": "sl_loan",
+    "ipa": "[xanadu]",
+    "pos": "prop"
+  },
+  "俄勒什": {
+    "sl": "Elesh",
+    "source": "sl_loan",
+    "ipa": "[eleʃ]",
+    "pos": "prop"
+  },
+  "达利安特": {
+    "sl": "Daliant",
+    "source": "sl_loan",
+    "ipa": "[daljant]",
+    "pos": "prop"
+  },
+  "诺月古": {
+    "sl": "Nerouguw",
+    "source": "sl_loan",
+    "ipa": "[nerowɡuw]",
+    "pos": "prop"
+  },
+  "夸提": {
+    "sl": "Qwaty",
+    "source": "sl_loan",
+    "ipa": "[qwatj]",
+    "pos": "prop"
+  },
+  "摩昆": {
+    "sl": "Mokun",
+    "source": "sl_loan",
+    "ipa": "[mokun]",
+    "pos": "prop"
+  },
+  "波兹": {
+    "sl": "Bozz",
+    "source": "sl_loan",
+    "ipa": "[bozz]",
+    "pos": "prop"
+  },
+  "日古斯": {
+    "sl": "Riguus",
+    "source": "sl_loan",
+    "ipa": "[riɡuus]",
+    "pos": "prop"
+  },
+  "泰勒尔": {
+    "sl": "Tailer",
+    "source": "sl_loan",
+    "ipa": "[tajler]",
+    "pos": "prop"
+  },
+  "呼罗沙赤": {
+    "sl": "Huloshach",
+    "source": "sl_loan",
+    "ipa": "[huloʃatʃ]",
+    "pos": "prop"
+  },
+  "西多罗": {
+    "sl": "Siedeulo",
+    "source": "sl_loan",
+    "ipa": "[siedeulo]",
+    "pos": "prop"
+  },
+  "科贝德": {
+    "sl": "Kobed",
+    "source": "sl_loan",
+    "ipa": "[kobed]",
+    "pos": "prop"
+  },
+  "阿龙": {
+    "sl": "A-Lone",
+    "source": "sl_loan",
+    "ipa": "[alone]",
+    "pos": "prop"
+  },
+  "阿龙一世": {
+    "sl": "A-Lone I",
+    "source": "sl_loan",
+    "ipa": "[alone i.ˈrum]",
+    "pos": "prop"
+  },
+  "阿龙二世": {
+    "sl": "A-Lone II",
+    "source": "sl_loan",
+    "ipa": "[alone ni.ˈjum]",
+    "pos": "prop"
+  },
+  "阿龙三世": {
+    "sl": "A-Lone III",
+    "source": "sl_loan",
+    "ipa": "[alone so.ˈmum]",
+    "pos": "prop"
+  },
+  "阿龙·曲黎沐德": {
+    "sl": "A-Lone Chulimud",
+    "source": "sl_loan",
+    "ipa": "[alone tʃulimud]",
+    "pos": "prop"
+  },
+  "阿龙·厄曲尔": {
+    "sl": "Alone Ekuir",
+    "source": "sl_loan",
+    "ipa": "[alone ekuir]",
+    "pos": "prop"
+  },
+  "阿龙·塔伊卢布": {
+    "sl": "Alone Tayylub",
+    "source": "sl_loan",
+    "ipa": "[alone tajilub]",
+    "pos": "prop"
+  },
+  "安德娜炽·薇娜什": {
+    "sl": "Endnech Vinash",
+    "source": "sl_loan",
+    "ipa": "[endnetʃ vinaʃ]",
+    "pos": "prop"
+  },
+  "安德娜炽": {
+    "sl": "Endnech",
+    "source": "sl_loan",
+    "ipa": "[endnetʃ]",
+    "pos": "prop"
+  },
+  "阿利塔·伊布": {
+    "sl": "Alita Ib",
+    "source": "sl_loan",
+    "ipa": "[alita ib]",
+    "pos": "prop"
+  },
+  "斡茈·瓦敕": {
+    "sl": "Ouc Oach",
+    "source": "sl_loan",
+    "ipa": "[owts o̯atʃ]",
+    "pos": "prop"
+  },
+  "伊那乌·阿米斯": {
+    "sl": "Iynaw Amis",
+    "source": "sl_loan",
+    "ipa": "[ijnaw amis]",
+    "pos": "prop"
+  },
+  "艾秋什·卧古希": {
+    "sl": "Aijeuxihs Uogux",
+    "source": "sl_loan",
+    "ipa": "[ajtɕeuxihs uoɡux]",
+    "pos": "prop"
+  },
+  "斡亦辛·伍兹尼穆": {
+    "sl": "Ngoixngiy Uznim",
+    "source": "sl_loan",
+    "ipa": "[ŋojxŋij uznim]",
+    "pos": "prop"
+  },
+  "兰卡·么列乌": {
+    "sl": "Lanka Meriew",
+    "source": "sl_loan",
+    "ipa": "[lanka meriew]",
+    "pos": "prop"
+  },
+  "阿莫斯·么列乌": {
+    "sl": "Amois Meriew",
+    "source": "sl_loan",
+    "ipa": "[amojs meriew]",
+    "pos": "prop"
+  },
+  "么列乌": {
+    "sl": "Meriew",
+    "source": "sl_loan",
+    "ipa": "[meriew]",
+    "pos": "prop"
+  },
+  "盎普傅那·诺座埃实": {
+    "sl": "Anpufegna Gnozoaij",
+    "source": "sl_loan",
+    "ipa": "[anpufeɡna ɡnozo̯aitɕ]",
+    "pos": "prop"
+  },
+  "柯达多伦·缪斯": {
+    "sl": "Codatolun Musy",
+    "source": "sl_loan",
+    "ipa": "[tsodatolun musj]",
+    "pos": "prop"
+  },
+  "卡兰额尼·哈达·尼佐多": {
+    "sl": "Karan'ene Haada Rizod",
+    "source": "sl_loan",
+    "ipa": "[karan.ˈʔene haada rizod]",
+    "pos": "prop"
+  },
+  "封提卡特·斯戈达诺": {
+    "sl": "Tikat Sgodaroah",
+    "source": "sl_loan",
+    "ipa": "[tikat sɡodaro̯ah]",
+    "pos": "prop"
+  },
+  "布兰瓦尔": {
+    "sl": "Buranwal",
+    "source": "sl_loan",
+    "ipa": "[buranwal]",
+    "pos": "prop"
+  },
+  "登那什": {
+    "sl": "Dennash",
+    "source": "sl_loan",
+    "ipa": "[dennaʃ]",
+    "pos": "prop"
+  },
+  "阿喀": {
+    "sl": "Aka",
+    "source": "sl_loan",
+    "ipa": "[aka]",
+    "pos": "prop"
+  },
+  "弥尔萨姆": {
+    "sl": "Millsam",
+    "source": "sl_loan",
+    "ipa": "[millsam]",
+    "pos": "prop"
+  },
+  "特斯卡兰": {
+    "sl": "Tesykarian",
+    "source": "sl_loan",
+    "ipa": "[tesikarjan]",
+    "pos": "prop"
+  },
+  "达喀乌": {
+    "sl": "Takaw",
+    "source": "sl_loan",
+    "ipa": "[takaw]",
+    "pos": "prop"
+  },
+  "卡罗尼亚·伊马达": {
+    "sl": "Kaluonya Imada",
+    "source": "sl_loan",
+    "ipa": "[kaluonja imada]",
+    "pos": "prop"
+  },
+  "伊巴斯·乌班": {
+    "sl": "Ibas Ubnam",
+    "source": "sl_loan",
+    "ipa": "[ibas ubnam]",
+    "pos": "prop"
+  },
+  "格纳提斯": {
+    "sl": "Gnatish",
+    "source": "sl_loan",
+    "ipa": "[ɡnatiʃ]",
+    "pos": "prop"
+  },
+  "奥克夫·格纳提斯": {
+    "sl": "Oakov Gnatish",
+    "source": "sl_loan",
+    "ipa": "[o̯akov ɡnatiʃ]",
+    "pos": "prop"
+  },
+  "艾觉兹·额德·努克尼普": {
+    "sl": "Aijuoz ed Nuknip",
+    "source": "sl_loan",
+    "ipa": "[ajtɕuoz ed nuknip]",
+    "pos": "prop"
+  },
+  "图尔库茨克一世": {
+    "sl": "Turkuzk I",
+    "source": "sl_loan",
+    "ipa": "[turkuzk i.ˈrum]",
+    "pos": "prop"
+  },
+  "恩钦德一世": {
+    "sl": "Engzhingd I",
+    "source": "sl_loan",
+    "ipa": "[eŋdʒiŋd i.ˈrum]",
+    "pos": "prop"
+  },
+  "恩钦德二世": {
+    "sl": "Engzhingd II",
+    "source": "sl_loan",
+    "ipa": "[eŋdʒiŋd ni.ˈjum]",
+    "pos": "prop"
+  },
+  "恩钦德三世": {
+    "sl": "Engzhingd III",
+    "source": "sl_loan",
+    "ipa": "[eŋdʒiŋd so.ˈmum]",
+    "pos": "prop"
+  },
+  "纳兹克尔涅一世": {
+    "sl": "Nazkernie I",
+    "source": "sl_loan",
+    "ipa": "[nazkernie i.ˈrum]",
+    "pos": "prop"
+  },
+  "刹科弥尔": {
+    "sl": "Chakmir",
+    "source": "sl_loan",
+    "ipa": "[tʃakmir]",
+    "pos": "prop"
+  },
+  "塔尔卡昂一世": {
+    "sl": "Tarcaung I",
+    "source": "sl_loan",
+    "ipa": "[tartsawŋ i.ˈrum]",
+    "pos": "prop"
+  },
+  "法罗勒兹克": {
+    "sl": "Faruolezk",
+    "source": "sl_loan",
+    "ipa": "[faruolezk]",
+    "pos": "prop"
+  },
+  "斯尔米勒喀克洛": {
+    "sl": "Sermirokacor",
+    "source": "sl_loan",
+    "ipa": "[sermirokatsor]",
+    "pos": "prop"
+  },
+  "萨塔罗兹克一世": {
+    "sl": "Sataruozk I",
+    "source": "sl_loan",
+    "ipa": "[sataruozk i.ˈrum]",
+    "pos": "prop"
+  },
+  "乌勒泽尔蒂安一世": {
+    "sl": "Wulzerdian I",
+    "source": "sl_loan",
+    "ipa": "[wulzerdjan i.ˈrum]",
+    "pos": "prop"
+  },
+  "喀洛穆尔涅": {
+    "sl": "Karuomurnie",
+    "source": "sl_loan",
+    "ipa": "[karuomurnie]",
+    "pos": "prop"
+  },
+  "帕布涅穆一世": {
+    "sl": "Pabniem I",
+    "source": "sl_loan",
+    "ipa": "[pabniem i.ˈrum]",
+    "pos": "prop"
+  },
+  "摩尔桑克": {
+    "sl": "Molesangk",
+    "source": "sl_loan",
+    "ipa": "[molesaŋk]",
+    "pos": "prop"
+  },
+  "马尔特勒": {
+    "sl": "Martluo",
+    "source": "sl_loan",
+    "ipa": "[martluo]",
+    "pos": "prop"
+  },
+  "法尔涅一世": {
+    "sl": "Varnye I",
+    "source": "sl_loan",
+    "ipa": "[varnje i.ˈrum]",
+    "pos": "prop"
+  },
+  "英普乌一世": {
+    "sl": "Ingpuw",
+    "source": "sl_loan",
+    "ipa": "[iŋpuw]",
+    "pos": "prop"
+  },
+  "英普乌二世": {
+    "sl": "Ingpuw II",
+    "source": "sl_loan",
+    "ipa": "[iŋpuw ni.ˈjum]",
+    "pos": "prop"
+  },
+  "英普乌·伊曾钦德·艾杜赫伊兹": {
+    "sl": "Ingpuw Izengzhingd Edouhuiz",
+    "source": "sl_loan",
+    "ipa": "[iŋpuw izeŋdʒiŋd edowhuiz]",
+    "pos": "prop"
+  },
+  "堡安·伊巴什维格": {
+    "sl": "Boan Ibashwig",
+    "source": "sl_loan",
+    "ipa": "[bo̯an ibaʃwiɡ]",
+    "pos": "prop"
+  },
+  "伊巴什维格": {
+    "sl": "Ibashwig",
+    "source": "sl_loan",
+    "ipa": "[ibaʃwiɡ]",
+    "pos": "prop"
+  },
+  "哈基米·费佘": {
+    "sl": "Hakimi Feshe",
+    "source": "sl_loan",
+    "ipa": "[hakimi feʃe]",
+    "pos": "prop"
+  },
+  "哈基米": {
+    "sl": "Hakimi",
+    "source": "sl_loan",
+    "ipa": "[hakimi]",
+    "pos": "prop"
+  },
+  "曼布·斯罗尼": {
+    "sl": "Manb Skaluoni",
+    "source": "sl_loan",
+    "ipa": "[manb skaluoni]",
+    "pos": "prop"
+  },
+  "阿维安·奥阿海杰": {
+    "sl": "Awian Oahaij",
+    "source": "sl_loan",
+    "ipa": "[awjan o̯ahajtɕ]",
+    "pos": "prop"
+  },
+  "奥格奈伊·阿布灭": {
+    "sl": "Ougnaij Abmei",
+    "source": "sl_loan",
+    "ipa": "[owɡnajtɕ abmej]",
+    "pos": "prop"
+  },
+  "努克夏克·奥马比": {
+    "sl": "Nukvxiac Oamabij",
+    "source": "sl_loan",
+    "ipa": "[nukvxjats o̯amabitɕ]",
+    "pos": "prop"
+  },
+  "阿迭乌·菲德斯": {
+    "sl": "Adiew Fides",
+    "source": "sl_loan",
+    "ipa": "[adiew fides]",
+    "pos": "prop"
+  },
+  "格讷希奈勒·那若格": {
+    "sl": "Gnehsixnail Nereg",
+    "source": "sl_loan",
+    "ipa": "[ɡnehsixnajl nereɡ]",
+    "pos": "prop"
+  },
+  "纳卜奈勒·伊希纳": {
+    "sl": "Nabnaingnal Ixnail",
+    "source": "sl_loan",
+    "ipa": "[nabnajŋnal ixnajl]",
+    "pos": "prop"
+  },
+  "俄达姆·阿图奇": {
+    "sl": "Edam Atuq",
+    "source": "sl_loan",
+    "ipa": "[edam atuq]",
+    "pos": "prop"
+  },
+  "尼亚伊吉·伊扎尔·乌克斯": {
+    "sl": "Niyaij Izial Ux",
+    "source": "sl_loan",
+    "ipa": "[nijajtɕ izjal ux]",
+    "pos": "prop"
+  },
+  "欧衮斯·伊体什": {
+    "sl": "Ouguns Itish",
+    "source": "sl_loan",
+    "ipa": "[owɡuns itiʃ]",
+    "pos": "prop"
+  },
+  "沃米萨·鄂登禾萨穆": {
+    "sl": "Omisa Edenhsam",
+    "source": "sl_loan",
+    "ipa": "[omisa edenhsam]",
+    "pos": "prop"
+  },
+  "潘德克·米尔": {
+    "sl": "Pandek Mir",
+    "source": "sl_loan",
+    "ipa": "[pandek mir]",
+    "pos": "prop"
+  },
+  "耶文妮·那莎特": {
+    "sl": "Iewniy Nashat",
+    "source": "sl_loan",
+    "ipa": "[iewnij naʃat]",
+    "pos": "prop"
+  },
+  "乌勒格瞿·伊德赫拉祢": {
+    "sl": "Ulegequ Idehra",
+    "source": "sl_loan",
+    "ipa": "[uleɡequ idehra]",
+    "pos": "prop"
+  },
+  "理唐尔·玛玛森德": {
+    "sl": "Lytonear Mamasend",
+    "source": "sl_loan",
+    "ipa": "[litonear mamasend]",
+    "pos": "prop"
+  },
+  "艾克木·伊卜拉欣": {
+    "sl": "Aikemu Ibrahim",
+    "source": "sl_loan",
+    "ipa": "[ajkemu ibrahim]",
+    "pos": "prop"
+  },
+  "阿米尔·扎哈罗夫": {
+    "sl": "Amir Zakharov",
+    "source": "sl_loan",
+    "ipa": "[amir zakharov]",
+    "pos": "prop"
+  },
+  "伊万·彼得罗夫": {
+    "sl": "Ivan Petrov",
+    "source": "sl_loan",
+    "ipa": "[ivan petrov]",
+    "pos": "prop"
+  },
+  "塞马吉·兰布莱·卡什喀·查姆顿": {
+    "sl": "Semaj Rambouillet Kashka Chamton",
+    "source": "sl_loan",
+    "ipa": "[sematɕ rambowillet kaʃka tʃamton]",
+    "pos": "prop"
+  },
+  "纳扎尔·加纳": {
+    "sl": "Nazar Ghana",
+    "source": "sl_loan",
+    "ipa": "[nazar ɣana]",
+    "pos": "prop"
+  },
+  "阿尔茨·德穆嵇": {
+    "sl": "Alchi Temuge",
+    "source": "sl_loan",
+    "ipa": "[altʃi temuɡe]",
+    "pos": "prop"
+  },
+  "八扬·乌拉赫": {
+    "sl": "Bayar Ulag",
+    "source": "sl_loan",
+    "ipa": "[bajar ulaɡ]",
+    "pos": "prop"
+  },
+  "特金·阿尔斯岚": {
+    "sl": "Tegin Arslan",
+    "source": "sl_loan",
+    "ipa": "[teɡin arslan]",
+    "pos": "prop"
+  },
+  "尤里·西多罗夫": {
+    "sl": "Juri Sidorov",
+    "source": "sl_loan",
+    "ipa": "[tɕuri sidorov]",
+    "pos": "prop"
+  },
+  "伊乔科阿克·伊布因": {
+    "sl": "Ijoacoac Ibuin",
+    "source": "sl_loan",
+    "ipa": "[itɕo̯atso̯ats ibuin]",
+    "pos": "prop"
+  },
+  "伊比吉·阿玛明": {
+    "sl": "Ibij Amamin",
+    "source": "sl_loan",
+    "ipa": "[ibitɕ amamin]",
+    "pos": "prop"
+  },
+  "奥科克·阿贝达德": {
+    "sl": "Okok Abedad",
+    "source": "sl_loan",
+    "ipa": "[okok abedad]",
+    "pos": "prop"
+  },
+  "阿巴比赫·伊斤涅克": {
+    "sl": "Ababihc Ijnek",
+    "source": "sl_loan",
+    "ipa": "[ababihts itɕnek]",
+    "pos": "prop"
+  },
+  "伊波因·艾于尼": {
+    "sl": "Ibuin Euyni",
+    "source": "sl_loan",
+    "ipa": "[ibuin eujni]",
+    "pos": "prop"
+  },
+  "阿米诺斯联邦共和国": {
+    "sl": "Aminoac",
+    "source": "sl_loan",
+    "ipa": "[a.mi.ˈno.aʃ]",
+    "pos": "prop"
+  },
+  "阿米诺斯国": {
+    "sl": "Aminoac",
+    "source": "sl_loan",
+    "ipa": "[a.mi.ˈno.aʃ]",
+    "pos": "prop"
+  },
+  "伊巴什部族国": {
+    "sl": "Shahr Yibash",
+    "source": "sl_op",
+    "ipa": "[ʃahr i.ˈbaʃ]",
+    "pos": "prop"
+  },
+  "术伊主王国": {
+    "sl": "Shahr Shuyeh",
+    "source": "sl_op",
+    "ipa": "[ʃahr ʃu.ˈjeh]",
+    "pos": "prop"
+  },
+  "阿龙帝国": {
+    "sl": "Shahr A-Lone",
+    "source": "sl_op",
+    "ipa": "[ʃahr alone]",
+    "pos": "prop"
+  },
+  "圣阿米诺斯帝国": {
+    "sl": "Shahr Aminoac",
+    "source": "sl_op",
+    "ipa": "[ʃahr a.mi.ˈno.aʃ]",
+    "pos": "prop"
+  },
+  "卡罗尼亚帝国": {
+    "sl": "Shahr Kaluonya",
+    "source": "sl_op",
+    "ipa": "[ʃahr kaluonja]",
+    "pos": "prop"
+  },
+  "卡罗尼亚": {
+    "sl": "Kaluonya",
+    "source": "sl_loan",
+    "ipa": "[kaluonja]",
+    "pos": "prop"
+  },
+  "达尔米莱克汗国": {
+    "sl": "Qan Darmiraik",
+    "source": "sl_ot",
+    "ipa": "[qan darmirajk]",
+    "pos": "prop"
+  },
+  "达尔米莱克": {
+    "sl": "Darmiraik",
+    "source": "sl_loan",
+    "ipa": "[darmirajk]",
+    "pos": "prop"
+  },
+  "胡云": {
+    "sl": "Hoyon",
+    "source": "sl_loan",
+    "ipa": "[hojon]",
+    "pos": "prop"
+  },
+  "忽恽": {
+    "sl": "Volun",
+    "source": "sl_loan",
+    "ipa": "[volun]",
+    "pos": "prop"
+  },
+  "楚西亚": {
+    "sl": "Chuxia",
+    "source": "sl_loan",
+    "ipa": "[tʃuxja]",
+    "pos": "prop"
+  },
+  "尼尼德": {
+    "sl": "Ninid",
+    "source": "sl_loan",
+    "ipa": "[ninid]",
+    "pos": "prop"
+  },
+  "那颜泽斯": {
+    "sl": "Nayanzes",
+    "source": "sl_loan",
+    "ipa": "[najanzes]",
+    "pos": "prop"
+  },
+  "太哈勒": {
+    "sl": "Tihal",
+    "source": "sl_loan",
+    "ipa": "[tihal]",
+    "pos": "prop"
+  },
+  "达斯诺": {
+    "sl": "Dasnom",
+    "source": "sl_loan",
+    "ipa": "[dasnom]",
+    "pos": "prop"
+  },
+  "由伊黎": {
+    "sl": "Euyli",
+    "source": "sl_loan",
+    "ipa": "[eujli]",
+    "pos": "prop"
+  },
+  "乌若木斯": {
+    "sl": "Uremus",
+    "source": "sl_loan",
+    "ipa": "[uremus]",
+    "pos": "prop"
+  },
+  "阿迪汗": {
+    "sl": "Adihan",
+    "source": "sl_loan",
+    "ipa": "[adihan]",
+    "pos": "prop"
+  },
+  "伊纽": {
+    "sl": "Itnew",
+    "source": "sl_loan",
+    "ipa": "[itnew]",
+    "pos": "prop"
+  },
+  "易龙芝": {
+    "sl": "Ilonz",
+    "source": "sl_loan",
+    "ipa": "[ilonz]",
+    "pos": "prop"
+  },
+  "阿木扎尼": {
+    "sl": "Amuzani",
+    "source": "sl_loan",
+    "ipa": "[amuzani]",
+    "pos": "prop"
+  },
+  "那句世": {
+    "sl": "Negohs",
+    "source": "sl_loan",
+    "ipa": "[neɡohs]",
+    "pos": "prop"
+  },
+  "那多夫": {
+    "sl": "Naduaf",
+    "source": "sl_loan",
+    "ipa": "[naduaf]",
+    "pos": "prop"
+  },
+  "阿妮露芙": {
+    "sl": "Aniruf",
+    "source": "sl_loan",
+    "ipa": "[aniruf]",
+    "pos": "prop"
+  },
+  "纳特那勒": {
+    "sl": "Natnal",
+    "source": "sl_loan",
+    "ipa": "[natnal]",
+    "pos": "prop"
+  },
+  "奈格萨基": {
+    "sl": "Nagsagi",
+    "source": "sl_loan",
+    "ipa": "[naɡsaɡi]",
+    "pos": "prop"
+  },
+  "托纳萨基": {
+    "sl": "Tonasagi",
+    "source": "sl_loan",
+    "ipa": "[tonasaɡi]",
+    "pos": "prop"
+  },
+  "塔尔萨克斯王朝": {
+    "sl": "Tarsaks",
+    "source": "sl_loan",
+    "ipa": "[tarsaks]",
+    "pos": "prop"
+  },
+  "格尔翁德王朝": {
+    "sl": "Gerowngd",
+    "source": "sl_loan",
+    "ipa": "[ɡerowŋd]",
+    "pos": "prop"
+  },
+  "艾杜赫伊兹王朝": {
+    "sl": "Aiduhyz",
+    "source": "sl_loan",
+    "ipa": "[ajduhiz]",
+    "pos": "prop"
+  },
+  "依巴氏守": {
+    "sl": "Ibashishow",
+    "source": "sl_loan",
+    "ipa": "[ibaʃiʃow]",
+    "pos": "prop"
+  },
+  "依巴氏守人": {
+    "sl": "Ner Ibashishow",
+    "source": "sl_lex",
+    "ipa": "[ner ibaʃiʃow]",
+    "pos": "prop"
+  },
+  "伊巴什守人": {
+    "sl": "Ner Ibashishow",
+    "source": "sl_lex",
+    "ipa": "[ner ibaʃiʃow]",
+    "pos": "prop"
+  },
+  "阿米族": {
+    "sl": "UzAmi-Gna",
+    "source": "sl_loan",
+    "ipa": "[uz.a.ˈmi ɡna]",
+    "pos": "prop"
+  },
+  "诺斯族": {
+    "sl": "UzNoac-NT",
+    "source": "sl_loan",
+    "ipa": "[uz.no.ˈaʃ]",
+    "pos": "prop"
+  },
+  "那亚德": {
+    "sl": "Nauyad",
+    "source": "sl_loan",
+    "ipa": "[nawjad]",
+    "pos": "prop"
+  },
+  "俞伽可": {
+    "sl": "Ujngak",
+    "source": "sl_loan",
+    "ipa": "[utɕŋak]",
+    "pos": "prop"
+  },
+  "伊崔齐": {
+    "sl": "Icuiq",
+    "source": "sl_loan",
+    "ipa": "[itsuiq]",
+    "pos": "prop"
+  },
+  "努苏": {
+    "sl": "Nusuw",
+    "source": "sl_loan",
+    "ipa": "[nusuw]",
+    "pos": "prop"
+  },
+  "纳罗勒": {
+    "sl": "Naluol",
+    "source": "sl_loan",
+    "ipa": "[naluol]",
+    "pos": "prop"
+  },
+  "鄂卢氏": {
+    "sl": "Elush",
+    "source": "sl_loan",
+    "ipa": "[eluʃ]",
+    "pos": "prop"
+  },
+  "鄂查氏": {
+    "sl": "Echash",
+    "source": "sl_loan",
+    "ipa": "[etʃaʃ]",
+    "pos": "prop"
+  },
+  "伊祁纳": {
+    "sl": "Iqnay",
+    "source": "sl_loan",
+    "ipa": "[iqnaj]",
+    "pos": "prop"
+  },
+  "乃各人": {
+    "sl": "Naiqgnod",
+    "source": "sl_loan",
+    "ipa": "[najqɡnod]",
+    "pos": "prop"
+  },
+  "俄谭斐普族": {
+    "sl": "Etanfeip",
+    "source": "sl_loan",
+    "ipa": "[etanfejp]",
+    "pos": "prop"
+  },
+  "克谢德族": {
+    "sl": "Xednos",
+    "source": "sl_loan",
+    "ipa": "[xednos]",
+    "pos": "prop"
+  },
+  "牙利切夫族": {
+    "sl": "Ialiqief",
+    "source": "sl_loan",
+    "ipa": "[jaliqief]",
+    "pos": "prop"
+  },
+  "埃露维": {
+    "sl": "Ayluweh",
+    "source": "sl_loan",
+    "ipa": "[ajluweh]",
+    "pos": "prop"
+  },
+  "塔萨教": {
+    "sl": "Tasa",
+    "source": "sl_loan",
+    "ipa": "[tasa]",
+    "pos": "prop"
+  },
+  "涅尔内斯": {
+    "sl": "Nernehs",
+    "source": "sl_loan",
+    "ipa": "[nernehs]",
+    "pos": "prop"
+  },
+  "奥基迦赫": {
+    "sl": "Oagijah",
+    "source": "sl_loan",
+    "ipa": "[o̯aɡitɕah]",
+    "pos": "prop"
+  },
+  "诺镑": {
+    "sl": "Nob Bang",
+    "source": "sl_loan",
+    "ipa": "[nob baŋ]",
+    "pos": "prop"
+  },
+  "米希因": {
+    "sl": "Mishin",
+    "source": "sl_loan",
+    "ipa": "[miʃin]",
+    "pos": "prop"
+  },
+  "普浸大学": {
+    "sl": "Madrasa Puchinh",
+    "source": "sl_ar",
+    "ipa": "[mad.ra.ˈsa putʃinh]",
+    "pos": "prop"
+  },
+  "耶基大学": {
+    "sl": "Madrasa YeaKi",
+    "source": "sl_ar",
+    "ipa": "[mad.ra.ˈsa jeaki]",
+    "pos": "prop"
+  },
+  "泰拉托洛普": {
+    "sl": "Tairaetlorp",
+    "source": "sl_loan",
+    "ipa": "[tajraetlorp]",
+    "pos": "prop"
+  },
+  "诺立集团": {
+    "sl": "NOALI",
+    "source": "sl_loan",
+    "ipa": "[no.a.ˈli]",
+    "pos": "prop"
+  },
+  "阿米诺斯邮政": {
+    "sl": "Aminoac Post",
+    "source": "sl_loan",
+    "ipa": "[a.mi.ˈno.aʃ post]",
+    "pos": "prop"
+  }
+}

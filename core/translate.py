@@ -8,22 +8,45 @@ import unicodedata
 import jieba
 from pypinyin import Style, pinyin
 
+from .saloye import (
+    SALOYE_LEXICON,
+    SALOYE_POS_LABELS,
+    SALOYE_SOURCE_LABELS,
+    get_saloye_pos,
+    restore_saloye_clause,
+    reverse_saloye_token,
+    saloye_to_ipa,
+    tokenize_for_saloye,
+    translate_saloye_clause,
+    translate_saloye_token,
+)
+
 # Determine project root (AminoacTranslate)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class ToneStyle:
-    def __init__(self, name, pypinyin_style, description=""):
+    def __init__(self, name, pypinyin_style, description="", is_saloye: bool = False):
         self.name = name
         self.pypinyin_style = pypinyin_style
         self.description = description
+        self.is_saloye = is_saloye
+
+
+def is_saloye_style(style) -> bool:
+    """判断给定风格是否为撒罗耶语模式。"""
+    return bool(getattr(style, "is_saloye", False))
 
 
 TONE_STYLES = [
     ToneStyle("古韵", Style.TONE, "保留声调符号，如 nǐ"),
     ToneStyle("音韵", Style.TONE2, "用数字表示声调，如 ni3"),
     ToneStyle("无声调", Style.NORMAL, "移除所有声调符号，如 ni"),
+    ToneStyle("撒罗耶语", Style.NORMAL, "古波斯/突厥/汉唐层累词典 + 归正正字法与宽式 IPA", is_saloye=True),
 ]
+
+AMINOAC_TONE_STYLES = [s for s in TONE_STYLES if not s.is_saloye]
+SALOYE_STYLE = next(s for s in TONE_STYLES if s.is_saloye)
 
 
 def _bundled_custom_dict_path() -> str:
@@ -168,6 +191,11 @@ _PUNCT_ONLY_RE = re.compile(r"^[\s，,。\.！!？?；;：:、（）()\[\]【】
 _ASCII_ONLY_RE = re.compile(r"^[A-Za-z0-9_@#%&+\-*/=<>'\"`~^|]+$")
 _SENTENCE_SPLIT_RE = re.compile(r"[^。！？!?\n]+(?:[。！？!?]+|$)")
 _SENTENCE_TAIL_RE = re.compile(r"^(.*?)([。！？!?]*)$")
+_SALOYE_CLAUSE_SPLIT_RE = re.compile(r"((?:[，,；;：、]|(?<!\d):(?!\d))+)")
+_SALOYE_REV_SENTENCE_SPLIT_RE = re.compile(
+    r"(?:[^。！？!?.\n]|\.(?=\d)|(?<!\w)\.(?=[a-z]{2,5}\b)|\.\.\.|(?<=\bSt)\.)+(?:[。！？!?]+|(?<!\bSt)\.(?!\d|\.|(?<!\w\.)[a-z]{2,5}\b)|$)"
+)
+_SALOYE_REV_SENTENCE_TAIL_RE = re.compile(r"^(.*?)([。！？!?]+|(?<!\bSt)\.(?!\d|\.|[a-z]{2,5}\b)|)$")
 _CN_TO_ASCII_PUNCT = str.maketrans(
     {
         "，": ",",
@@ -293,14 +321,56 @@ def _capitalize_sentences(text: str) -> str:
     if not text:
         return ""
     chars = list(text)
+    n = len(chars)
     capitalize_next = True
+    in_html_tag = False
     for i, c in enumerate(chars):
+        if c == "<" and i + 1 < n and (chars[i + 1].isalpha() or chars[i + 1] == "/"):
+            in_html_tag = True
+            continue
+        if c == ">":
+            in_html_tag = False
+            continue
+        if in_html_tag:
+            continue
         if c.isalpha() and capitalize_next:
             chars[i] = c.upper()
             capitalize_next = False
-        elif c in ("。", ".", "！", "!", "？", "?"):
+        elif c in ("。", "！", "!", "？", "?"):
             capitalize_next = True
+        elif c == ".":
+            prev_is_digit = i > 0 and chars[i - 1].isdigit()
+            next_is_digit = i + 1 < n and chars[i + 1].isdigit()
+            is_ellipsis = (i > 0 and chars[i - 1] == ".") or (i + 1 < n and chars[i + 1] == ".")
+            is_file_ext = (
+                (i == 0 or chars[i - 1].isspace())
+                and i + 1 < n
+                and chars[i + 1].islower()
+            )
+            if not (prev_is_digit and next_is_digit) and not is_ellipsis and not is_file_ext:
+                capitalize_next = True
     return "".join(chars)
+
+
+def _tokenize_with_custom_dict(text: str, active_dict: dict) -> list:
+    """分词并优先按最长匹配切出自定义词典中的多字词条（兼容含间隔号 `·` 的人名专名）。"""
+    multi_keys = sorted(
+        (k for k in active_dict.keys() if isinstance(k, str) and len(k) >= 2),
+        key=len,
+        reverse=True,
+    )
+    if not multi_keys:
+        return [w for w in jieba.cut(text, cut_all=False) if w.strip()]
+    pattern = re.compile("(" + "|".join(re.escape(k) for k in multi_keys) + ")")
+    tokens = []
+    for part in pattern.split(text):
+        if not part:
+            continue
+        if part in active_dict:
+            tokens.append(part)
+        else:
+            tokens.extend(w for w in jieba.cut(part, cut_all=False) if w.strip())
+    return tokens
 
 
 def reverse_pinyin_translation(
@@ -313,11 +383,39 @@ def reverse_pinyin_translation(
     if chinese_text in active_dict:
         return str(active_dict[chinese_text])
 
-    words = [w for w in jieba.cut(chinese_text, cut_all=False) if w.strip()]
-    translated_parts = [
-        _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
-        for word in words
-    ]
+    if is_saloye_style(tone_style):
+        if chinese_text in SALOYE_LEXICON:
+            word_out = SALOYE_LEXICON[chinese_text][0]
+            if opts["auto_capitalize"] and word_out:
+                return word_out[0].upper() + word_out[1:]
+            return word_out
+        trailing_ellipsis = ""
+        body = chinese_text
+        if body.endswith("……"):
+            body = body[:-2].rstrip()
+            trailing_ellipsis = "..."
+        elif body.endswith("..."):
+            body = body[:-3].rstrip()
+            trailing_ellipsis = "..."
+        words = tokenize_for_saloye(body, active_dict)
+        translated_parts = translate_saloye_clause(
+            words,
+            custom_dict=active_dict,
+            keep_ascii=opts["keep_ascii"],
+            reverse_word_order=opts["reverse_word_order"],
+            bracket_swapper=_swap_paired_brackets,
+        )
+        out = _join_tokens_smart(translated_parts) + trailing_ellipsis
+        out = out.translate(_CN_TO_ASCII_PUNCT)
+        if opts["auto_capitalize"] and out:
+            return out[0].upper() + out[1:]
+        return out
+    else:
+        words = _tokenize_with_custom_dict(chinese_text, active_dict)
+        translated_parts = [
+            _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
+            for word in words
+        ]
     if opts["reverse_word_order"]:
         translated_parts = [_swap_paired_brackets(tok) for tok in translated_parts[::-1]]
     out = _join_tokens_smart(translated_parts)
@@ -333,35 +431,67 @@ def translate_with_punctuation(
         return ""
     opts = _normalize_options(options)
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    saloye_mode = is_saloye_style(tone_style)
 
-    matches = _SENTENCE_SPLIT_RE.findall(text)
+    split_re = _SALOYE_REV_SENTENCE_SPLIT_RE if saloye_mode else _SENTENCE_SPLIT_RE
+    tail_re = _SALOYE_REV_SENTENCE_TAIL_RE if saloye_mode else _SENTENCE_TAIL_RE
+    matches = split_re.findall(text)
     sentences = [match.strip() for match in matches if match.strip()]
     if not sentences:
         return reverse_pinyin_translation(text.strip(), tone_style, active_dict, options=opts)
 
     processed_sentences = []
     for sentence in sentences:
-        tail_match = _SENTENCE_TAIL_RE.match(sentence)
+        tail_match = tail_re.match(sentence)
         if tail_match:
             content, delimiter = tail_match.group(1), tail_match.group(2)
         else:
             content, delimiter = sentence, ""
 
-        words = [w for w in jieba.cut(content) if w != ""]
-        ordered_words = words[::-1] if opts["reverse_word_order"] else words
-        tokens = [
-            _swap_paired_brackets(
-                _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
-            )
-            if opts["reverse_word_order"]
-            else _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
-            for word in ordered_words
-            if not word.isspace()
-        ]
-        sentence_text = _join_tokens_smart(tokens)
+        if saloye_mode:
+            # 撒罗耶语按分句（逗号/分号/冒号/顿号）保持句序，仅在分句内部执行 OVS 倒序
+            clause_pieces = _SALOYE_CLAUSE_SPLIT_RE.split(content)
+            clause_out = []
+            idx = 0
+            while idx < len(clause_pieces):
+                clause_body = clause_pieces[idx].strip()
+                clause_delim = (
+                    clause_pieces[idx + 1] if idx + 1 < len(clause_pieces) else ""
+                )
+                idx += 2
+                if clause_body:
+                    words = tokenize_for_saloye(clause_body, active_dict)
+                    tokens = translate_saloye_clause(
+                        words,
+                        custom_dict=active_dict,
+                        keep_ascii=opts["keep_ascii"],
+                        reverse_word_order=opts["reverse_word_order"],
+                        bracket_swapper=_swap_paired_brackets,
+                    )
+                    rendered = _join_tokens_smart(tokens).translate(_CN_TO_ASCII_PUNCT)
+                else:
+                    rendered = ""
+                norm_delim = clause_delim.replace("……", "...").translate(_CN_TO_ASCII_PUNCT)
+                if rendered or norm_delim:
+                    clause_out.append(rendered + norm_delim)
+            sentence_text = " ".join(c for c in clause_out if c).strip()
+            delimiter = delimiter.replace("……", "...").translate(_CN_TO_ASCII_PUNCT)
+        else:
+            words = [w for w in jieba.cut(content) if w != ""]
+            ordered_words = words[::-1] if opts["reverse_word_order"] else words
+            tokens = [
+                _swap_paired_brackets(
+                    _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
+                )
+                if opts["reverse_word_order"]
+                else _translate_token(word, tone_style, active_dict, keep_ascii=opts["keep_ascii"])
+                for word in ordered_words
+                if not word.isspace()
+            ]
+            sentence_text = _join_tokens_smart(tokens)
         processed_sentences.append(sentence_text + delimiter)
 
-    if opts["reverse_sentence_order"]:
+    if opts["reverse_sentence_order"] and not saloye_mode:
         processed_sentences.reverse()
     result = " ".join(s for s in processed_sentences if s).strip()
     if opts["auto_capitalize"]:
@@ -394,7 +524,7 @@ def detect_and_translate(
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     if "\n" in text.strip():
         return translate_paragraphs(text, tone_style, active_dict, options=opts)
-    if re.search(r"[。！？!?.,，]", text):
+    if re.search(r"[。！？!?.,，；;：:、]", text):
         return translate_with_punctuation(text, tone_style, active_dict, options=opts)
     return reverse_pinyin_translation(text.strip(), tone_style, active_dict, options=opts)
 
@@ -402,19 +532,72 @@ def detect_and_translate(
 _REVERSE_TOKEN_RE = re.compile(
     r"[，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·]+|[^\s，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·]+"
 )
+_SALOYE_REVERSE_TOKEN_RE = re.compile(
+    r"\.\.\.|[A-Za-z][A-Za-z']*|[0-9]+(?:\.[0-9]+)?|[，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"‘’—…·]+|[^\s，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"‘’—…·]+"
+)
+_SALOYE_MULTI_WORDS = sorted(
+    {sl for sl, _, _ in SALOYE_LEXICON.values() if " " in sl},
+    key=len,
+    reverse=True,
+)
+_SALOYE_MULTI_RE = (
+    re.compile(
+        "|".join(re.escape(w) for w in _SALOYE_MULTI_WORDS),
+        flags=re.IGNORECASE,
+    )
+    if _SALOYE_MULTI_WORDS
+    else None
+)
+
+
+def _tokenize_saloye_reverse(content: str) -> list[str]:
+    if not content:
+        return []
+    if _SALOYE_MULTI_RE is None:
+        return _SALOYE_REVERSE_TOKEN_RE.findall(content)
+    tokens = []
+    pos = 0
+    for m in _SALOYE_MULTI_RE.finditer(content):
+        s, e = m.span()
+        if s > pos:
+            tokens.extend(_SALOYE_REVERSE_TOKEN_RE.findall(content[pos:s]))
+        tokens.append(m.group(0))
+        pos = e
+    if pos < len(content):
+        tokens.extend(_SALOYE_REVERSE_TOKEN_RE.findall(content[pos:]))
+    return tokens
 
 
 def translate_breakdown(
     text: str, tone_style: ToneStyle, custom_dict=None, options=None
 ):
-    """生成逐词对照表：原文分词、拼音、转换结果与来源标记。"""
+    """生成逐词对照表：原文分词、拼音（撒罗耶语为宽式 IPA）、转换结果与来源标记。"""
     if not text or not text.strip():
         return []
     opts = _normalize_options(options)
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
 
+    if is_saloye_style(tone_style):
+        rows = []
+        for word in tokenize_for_saloye(text.strip(), active_dict):
+            if not word or word.isspace():
+                continue
+            res, ipa, src = translate_saloye_token(word, active_dict, keep_ascii=opts["keep_ascii"])
+            pos = get_saloye_pos(word)
+            rows.append(
+                {
+                    "word": word,
+                    "pinyin": ipa,
+                    "result": res,
+                    "source": src,
+                    "pos": pos,
+                    "pos_label": SALOYE_POS_LABELS.get(pos, ""),
+                }
+            )
+        return rows
+
     rows = []
-    for word in jieba.cut(text.strip()):
+    for word in _tokenize_with_custom_dict(text.strip(), active_dict):
         if not word or word.isspace():
             continue
         if word in active_dict:
@@ -447,11 +630,12 @@ def translate_breakdown(
 def reverse_aminoac_to_pinyin(
     text: str, tone_style: ToneStyle = None, custom_dict=None, options=None
 ) -> str:
-    """将阿米诺斯语逆向还原为正常词序/句序的拼音，命中自定义词典时反查原文。"""
+    """将阿米诺斯语或撒罗耶语逆向还原为正常词序/句序的拼音/原文，命中词典时反查原文。"""
     if not text or not text.strip():
         return ""
     opts = _normalize_options(options)
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    saloye_mode = is_saloye_style(tone_style)
     inverse_dict = {
         str(val).strip().lower(): str(key)
         for key, val in active_dict.items()
@@ -459,33 +643,60 @@ def reverse_aminoac_to_pinyin(
     }
 
     def _restore_line(line: str) -> str:
-        matches = _SENTENCE_SPLIT_RE.findall(line)
+        split_re = _SALOYE_REV_SENTENCE_SPLIT_RE if saloye_mode else _SENTENCE_SPLIT_RE
+        tail_re = _SALOYE_REV_SENTENCE_TAIL_RE if saloye_mode else _SENTENCE_TAIL_RE
+        matches = split_re.findall(line)
         sentences = [m.strip() for m in matches if m.strip()]
         if not sentences:
             return ""
         restored_sentences = []
         for sentence in sentences:
-            tail_match = _SENTENCE_TAIL_RE.match(sentence)
+            tail_match = tail_re.match(sentence)
             content, delimiter = (
                 (tail_match.group(1), tail_match.group(2)) if tail_match else (sentence, "")
             )
-            tokens = _REVERSE_TOKEN_RE.findall(content)
-            ordered = tokens[::-1] if opts["reverse_word_order"] else tokens
-            restored_tokens = []
-            for tok in ordered:
-                low = tok.lower()
-                if _PUNCT_ONLY_RE.match(tok):
-                    restored = _swap_paired_brackets(tok) if opts["reverse_word_order"] else tok
-                elif low in inverse_dict:
-                    restored = inverse_dict[low]
-                elif opts["keep_ascii"] and _ASCII_ONLY_RE.match(tok):
-                    restored = tok
-                else:
-                    restored = low[::-1]
-                restored_tokens.append(restored)
-            restored_sentences.append(_join_tokens_smart(restored_tokens) + delimiter)
+            if saloye_mode:
+                clause_pieces = _SALOYE_CLAUSE_SPLIT_RE.split(content)
+                clause_out = []
+                idx = 0
+                while idx < len(clause_pieces):
+                    clause_body = clause_pieces[idx].strip()
+                    clause_delim = (
+                        clause_pieces[idx + 1] if idx + 1 < len(clause_pieces) else ""
+                    )
+                    idx += 2
+                    if clause_body:
+                        tokens = _tokenize_saloye_reverse(clause_body)
+                        restored_tokens = restore_saloye_clause(
+                            tokens,
+                            inverse_custom=inverse_dict,
+                            reverse_word_order=opts["reverse_word_order"],
+                            bracket_swapper=_swap_paired_brackets,
+                        )
+                        rendered = _join_tokens_smart(restored_tokens)
+                    else:
+                        rendered = ""
+                    if rendered or clause_delim:
+                        clause_out.append(rendered + clause_delim)
+                restored_sentences.append(" ".join(c for c in clause_out if c).strip() + delimiter)
+            else:
+                tokens = _REVERSE_TOKEN_RE.findall(content)
+                ordered = tokens[::-1] if opts["reverse_word_order"] else tokens
+                restored_tokens = []
+                for tok in ordered:
+                    low = tok.lower()
+                    if _PUNCT_ONLY_RE.match(tok):
+                        restored = _swap_paired_brackets(tok) if opts["reverse_word_order"] else tok
+                    elif low in inverse_dict:
+                        restored = inverse_dict[low]
+                    elif opts["keep_ascii"] and _ASCII_ONLY_RE.match(tok):
+                        restored = tok
+                    else:
+                        restored = low[::-1]
+                    restored_tokens.append(restored)
+                restored_sentences.append(_join_tokens_smart(restored_tokens) + delimiter)
 
-        if opts["reverse_sentence_order"]:
+        if opts["reverse_sentence_order"] and not saloye_mode:
             restored_sentences.reverse()
         restored_line = " ".join(s for s in restored_sentences if s).strip()
         return _apply_punct_options(restored_line, opts)
@@ -500,6 +711,7 @@ _SOURCE_LABELS = {
     "punct": "标点",
     "ascii": "保留",
     "pinyin": "拼音",
+    **SALOYE_SOURCE_LABELS,
 }
 
 

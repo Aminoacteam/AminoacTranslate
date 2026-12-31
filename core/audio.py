@@ -1,10 +1,17 @@
 """TTS 与音频倒放/导出工具（桌面端依赖可选导入，兼容 Windows / macOS / 移动端）。"""
+import asyncio
+import ctypes
 import os
 import subprocess
 import sys
 import tempfile
 import time
 import wave
+
+try:
+    import edge_tts
+except ImportError:
+    edge_tts = None
 
 try:
     import pyttsx3
@@ -39,6 +46,17 @@ TTS_AVAILABLE = (
     and AudioSegment is not None
     and sys.platform not in ("android", "ios")
 )
+EDGE_TTS_AVAILABLE = edge_tts is not None
+
+# 撒罗耶语推荐神经声线（土耳其 / 乌兹别克 / 阿塞拜疆神经语音 + 离线 SAPI5 兜底）
+SALOYE_NEURAL_VOICES = [
+    ("tr-TR-AhmetNeural", "安纳托利亚史诗男声（土耳其神经 · 推荐）"),
+    ("tr-TR-EmelNeural", "安纳托利亚女声（土耳其神经）"),
+    ("uz-UZ-SardorNeural", "丝路沉稳男声（乌兹别克神经）"),
+    ("uz-UZ-MadinaNeural", "丝路清亮女声（乌兹别克神经）"),
+    ("az-AZ-BabekNeural", "高加索沉稳男声（阿塞拜疆神经）"),
+    ("offline_sapi", "离线 SAPI5 韵律拟音（无需联网）"),
+]
 
 
 def get_audio_backend() -> str:
@@ -59,6 +77,42 @@ _CHINESE_VOICE_KEYWORDS = (
     "sinji",
     "yu-shu",
 )
+
+
+_ENGLISH_VOICE_KEYWORDS = (
+    "english",
+    "en-us",
+    "en-gb",
+    "en_us",
+    "en_gb",
+    "zira",
+    "hazel",
+    "david",
+    "mark",
+    "george",
+    "samantha",
+    "alex",
+    "daniel",
+    "karen",
+    "moira",
+)
+
+
+def _is_english_voice(voice) -> bool:
+    """识别 Windows 与 macOS 上的常见英文 TTS 语音（用于撒罗耶语 SAPI5 音素朗读）。"""
+    name = (getattr(voice, "name", "") or "").lower()
+    if any(kw in name for kw in _ENGLISH_VOICE_KEYWORDS):
+        return True
+    languages = getattr(voice, "languages", None) or []
+    for lang in languages:
+        lang_str = (
+            lang.decode("utf-8", errors="ignore").lower()
+            if isinstance(lang, bytes)
+            else str(lang).lower()
+        )
+        if "en" in lang_str or "english" in lang_str:
+            return True
+    return False
 
 
 def _is_chinese_voice(voice) -> bool:
@@ -126,15 +180,26 @@ def list_tts_voices():
         return []
 
 
-def init_tts_engine(voice_id: str = None, rate: int = 160):
-    """初始化语音引擎，支持指定语音 ID 与语速，默认优先选择中文语音。"""
+def init_tts_engine(voice_id: str = None, rate: int = 160, prefer_english: bool = False):
+    """初始化语音引擎，支持指定语音 ID 与语速；默认优先中文，撒罗耶语拟音优先英文语音。"""
     if not TTS_AVAILABLE or pyttsx3 is None:
         return None
     try:
         engine = pyttsx3.init()
         selected_id = None
         voices = engine.getProperty("voices") or []
-        if voice_id and any(v.id == voice_id for v in voices):
+        if prefer_english:
+            # 撒罗耶语 SAPI5 音素朗读需要英文音素表；仅当用户显式选择了非中文语音时保留其选择
+            if voice_id:
+                chosen = next((v for v in voices if v.id == voice_id), None)
+                if chosen and _is_english_voice(chosen):
+                    selected_id = chosen.id
+            if not selected_id:
+                for voice in voices:
+                    if _is_english_voice(voice):
+                        selected_id = voice.id
+                        break
+        elif voice_id and any(v.id == voice_id for v in voices):
             selected_id = voice_id
         else:
             for voice in voices:
@@ -222,8 +287,9 @@ def synthesize_audio(
     rate: int = 160,
     reverse: bool = True,
     temp_audio_path: str = None,
+    prefer_english: bool = False,
 ):
-    """合成文本语音并导出为 WAV 文件（可选倒放）。"""
+    """合成文本语音并导出为 WAV 文件（可选倒放；prefer_english=True 适配撒罗耶语拟音）。"""
     if not TTS_AVAILABLE or AudioSegment is None:
         raise RuntimeError("当前平台/环境未安装语音依赖，暂不支持语音合成")
     if not text or not text.strip():
@@ -239,7 +305,9 @@ def synthesize_audio(
             os.makedirs(os.path.dirname(os.path.abspath(src_path)), exist_ok=True)
 
         try:
-            engine = init_tts_engine(voice_id=voice_id, rate=rate)
+            engine = init_tts_engine(
+                voice_id=voice_id, rate=rate, prefer_english=prefer_english
+            )
             if not engine:
                 raise RuntimeError("语音引擎初始化失败")
             engine.save_to_file(text, src_path)
@@ -308,6 +376,7 @@ def speak_text_in_thread(
     voice_id: str = None,
     rate: int = 160,
     reverse: bool = True,
+    prefer_english: bool = False,
 ):
     """在独立线程中安全初始化 COM/TTS 并播放（适配 Windows 多线程）。"""
     if not TTS_AVAILABLE:
@@ -325,6 +394,7 @@ def speak_text_in_thread(
             rate=rate,
             reverse=reverse,
             temp_audio_path=temp_audio_path,
+            prefer_english=prefer_english,
         )
         _play_wav_with_fallback(os.path.abspath(out_audio_path), final_audio)
     finally:
@@ -333,3 +403,129 @@ def speak_text_in_thread(
                 os.remove(out_audio_path)
             except OSError:
                 pass
+
+
+def _rate_to_edge_percent(rate: int) -> str:
+    """将 100~260 语速滑块映射为 Edge TTS 百分比（默认 160 对应 -8% 庄重吟诵节奏）。"""
+    pct = int(round((int(rate) - 172) * 0.45))
+    pct = max(-40, min(40, pct))
+    return f"{pct:+d}%"
+
+
+def synthesize_edge_tts_mp3(
+    text: str,
+    output_path: str,
+    voice: str = "tr-TR-AhmetNeural",
+    rate: int = 160,
+) -> str:
+    """使用微软免费神经语音 edge-tts 合成高质量 MP3。"""
+    if not EDGE_TTS_AVAILABLE or edge_tts is None:
+        raise RuntimeError("未安装 edge-tts，请运行 pip install edge-tts")
+    if not text or not text.strip():
+        raise ValueError("待合成文本为空")
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    rate_str = _rate_to_edge_percent(rate)
+
+    async def _save():
+        comm = edge_tts.Communicate(text, voice=voice, rate=rate_str)
+        await comm.save(output_path)
+
+    loop = asyncio.new_event_loop()
+    try:
+        loop.run_until_complete(_save())
+    finally:
+        loop.close()
+
+    if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+        raise FileNotFoundError(f"神经语音 MP3 生成失败：{output_path}")
+    return output_path
+
+
+def play_mp3_file(mp3_path: str):
+    """零 ffmpeg 依赖播放 MP3（Windows 原生 winmm MCI / macOS afplay / playsound）。"""
+    abs_path = os.path.abspath(mp3_path)
+    last_exc = None
+
+    if sys.platform == "win32":
+        alias = f"saloye_mp3_{int(time.time() * 1000)}"
+        winmm = ctypes.windll.winmm
+        try:
+            rc = winmm.mciSendStringW(
+                f'open "{abs_path}" type mpegvideo alias {alias}', None, 0, 0
+            )
+            if rc == 0:
+                winmm.mciSendStringW(f"play {alias} wait", None, 0, 0)
+                return
+            last_exc = RuntimeError(f"MCI open failed (rc={rc})")
+        except Exception as exc:
+            last_exc = exc
+        finally:
+            try:
+                winmm.mciSendStringW(f"close {alias}", None, 0, 0)
+            except Exception:
+                pass
+
+    if sys.platform == "darwin":
+        try:
+            subprocess.run(["afplay", abs_path], check=True)
+            return
+        except Exception as exc:
+            last_exc = exc
+
+    if playsound is not None:
+        try:
+            playsound(abs_path)
+            return
+        except Exception as exc:
+            last_exc = exc
+
+    raise RuntimeError(f"无法播放 MP3 音频：{last_exc}")
+
+
+def speak_saloye_neural_or_fallback(
+    saloye_text: str,
+    temp_audio_path: str,
+    history_dir: str,
+    saloye_voice: str = "tr-TR-AhmetNeural",
+    sapi_voice_id: str = None,
+    rate: int = 160,
+) -> str:
+    """朗读撒罗耶语：优先走土耳其/丝路神经语音（edge-tts），离线或失败时自动回退韵律 SAPI5。
+
+    返回实际使用的后端名称：'neural' 或 'offline_sapi'。
+    """
+    from .saloye import saloye_to_neural_text, saloye_to_sapi_xml, saloye_to_speech_text
+
+    voice = (saloye_voice or "tr-TR-AhmetNeural").strip()
+    if EDGE_TTS_AVAILABLE and voice != "offline_sapi":
+        os.makedirs(history_dir, exist_ok=True)
+        mp3_path = os.path.join(history_dir, f"saloye_neural_{int(time.time() * 1000)}.mp3")
+        try:
+            adapted = saloye_to_neural_text(saloye_text, voice=voice)
+            synthesize_edge_tts_mp3(adapted, mp3_path, voice=voice, rate=rate)
+            play_mp3_file(mp3_path)
+            return "neural"
+        except Exception as exc:
+            print(f"撒罗耶语神经语音失败，回退离线 SAPI5: {exc}")
+        finally:
+            if os.path.exists(mp3_path):
+                try:
+                    os.remove(mp3_path)
+                except OSError:
+                    pass
+
+    payload = (
+        saloye_to_sapi_xml(saloye_text)
+        if sys.platform == "win32"
+        else saloye_to_speech_text(saloye_text)
+    )
+    speak_text_in_thread(
+        payload,
+        temp_audio_path,
+        history_dir,
+        voice_id=sapi_voice_id,
+        rate=rate,
+        reverse=False,
+        prefer_english=True,
+    )
+    return "offline_sapi"

@@ -7,6 +7,7 @@ from .subtitle import is_subtitle_file, translate_srt, translate_vtt
 from .translate import (
     CUSTOM_TRANSLATION_DICT,
     detect_and_translate,
+    is_saloye_style,
     load_custom_dict,
     split_long_text,
     translate_with_punctuation,
@@ -604,11 +605,13 @@ def process_file_to_text(file_path: str, tone_style, custom_dict=None, options=N
     return joined
 
 
-def _unique_output_path(output_dir: str, stem: str, ext: str, used_paths: set) -> str:
-    candidate = os.path.join(output_dir, f"{stem}_aminoac.{ext}")
+def _unique_output_path(
+    output_dir: str, stem: str, ext: str, used_paths: set, suffix: str = "aminoac"
+) -> str:
+    candidate = os.path.join(output_dir, f"{stem}_{suffix}.{ext}")
     counter = 2
     while candidate.lower() in used_paths or os.path.exists(candidate):
-        candidate = os.path.join(output_dir, f"{stem}_aminoac_{counter}.{ext}")
+        candidate = os.path.join(output_dir, f"{stem}_{suffix}_{counter}.{ext}")
         counter += 1
     used_paths.add(candidate.lower())
     return candidate
@@ -633,6 +636,7 @@ def batch_translate_files(
     failed = []
     used_paths = set()
     total = len(file_paths)
+    suffix = "saloye" if is_saloye_style(tone_style) else "aminoac"
 
     for idx, src_path in enumerate(file_paths, start=1):
         file_name = os.path.basename(src_path)
@@ -642,24 +646,24 @@ def batch_translate_files(
             progress_callback(idx, total, file_name)
         try:
             if ext == "docx" and DOCX_SUPPORT:
-                dst_path = _unique_output_path(output_dir, stem, "docx", used_paths)
+                dst_path = _unique_output_path(output_dir, stem, "docx", used_paths, suffix=suffix)
                 translate_docx_to_docx(
                     src_path, dst_path, tone_style, custom_dict=custom_dict, options=options
                 )
             elif ext == "pdf" and PDF_EXPORT_SUPPORT:
-                dst_path = _unique_output_path(output_dir, stem, "pdf", used_paths)
+                dst_path = _unique_output_path(output_dir, stem, "pdf", used_paths, suffix=suffix)
                 translate_pdf_to_pdf(
                     src_path, dst_path, tone_style, custom_dict=custom_dict, options=options
                 )
             elif is_subtitle_file(src_path):
-                dst_path = _unique_output_path(output_dir, stem, ext, used_paths)
+                dst_path = _unique_output_path(output_dir, stem, ext, used_paths, suffix=suffix)
                 text = process_file_to_text(
                     src_path, tone_style, custom_dict=custom_dict, options=options
                 )
                 with open(dst_path, "w", encoding="utf-8") as f:
                     f.write(text)
             else:
-                dst_path = _unique_output_path(output_dir, stem, "txt", used_paths)
+                dst_path = _unique_output_path(output_dir, stem, "txt", used_paths, suffix=suffix)
                 text = process_file_to_text(
                     src_path, tone_style, custom_dict=custom_dict, options=options
                 )

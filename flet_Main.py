@@ -12,9 +12,11 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from core.audio import (
+    EDGE_TTS_AVAILABLE,
     FLET_AUDIO_AVAILABLE,
     get_audio_backend,
     speak_android_native,
+    speak_saloye_neural_or_fallback,
     speak_text_in_thread,
     synthesize_android_wav,
     synthesize_gtts_mp3,
@@ -32,11 +34,20 @@ from core.file_io import (
 )
 from core.history import HISTORY_DIR
 from core.mobile_audio import play_with_flet_audio
+from core.saloye import (
+    aminoac_to_saloye,
+    saloye_to_aminoac,
+    saloye_to_ipa,
+    saloye_to_sapi_xml,
+    saloye_to_speech_text,
+)
 from core.settings import load_settings, save_settings
 from core.subtitle import is_subtitle_file
 from core.translate import (
-    TONE_STYLES,
+    AMINOAC_TONE_STYLES,
+    SALOYE_STYLE,
     detect_and_translate,
+    is_saloye_style,
     reverse_aminoac_to_pinyin,
 )
 from core.version import APP_VERSION
@@ -72,10 +83,29 @@ def main(page: ft.Page):
     tts_enabled = audio_backend != "none"
 
     user_settings = load_settings()
+    LANG_OPTIONS = (
+        ("zh", "中文 / 汉语"),
+        ("am", "阿米诺斯语"),
+        ("sl", "撒罗耶语"),
+    )
+    LANG_NAME_MAP = dict(LANG_OPTIONS)
+    LANG_SHORT_MAP = {"zh": "中", "am": "阿", "sl": "撒"}
+
+    am_style_map = {style.name: style for style in AMINOAC_TONE_STYLES}
+    am_style_names = [style.name for style in AMINOAC_TONE_STYLES]
+    initial_am_tone = (
+        user_settings["tone_style"]
+        if user_settings["tone_style"] in am_style_map
+        else am_style_names[0]
+    )
+
     state = {
         "is_dark": user_settings["theme_mode"] == "dark",
         "palette": get_palette(user_settings["theme_mode"] == "dark"),
-        "mode": user_settings["mode"],
+        "source_lang": user_settings["source_lang"],
+        "target_lang": user_settings["target_lang"],
+        "am_tone": initial_am_tone,
+        "mode": "to_pinyin" if user_settings["target_lang"] == "zh" else "to_aminoac",
         "max_history": user_settings["max_history"],
         "onboarding_completed": user_settings["onboarding_completed"],
         "is_speaking": False,
@@ -85,6 +115,7 @@ def main(page: ft.Page):
         "voice_id": user_settings["tts_voice_id"],
         "rate": user_settings["tts_rate"],
         "reverse": user_settings["tts_reverse"],
+        "saloye_voice": user_settings.get("saloye_voice", "tr-TR-AhmetNeural"),
         "voices_loaded": False,
     }
     export_state = {"name": "translated.txt", "ext": "txt", "source_path": None}
@@ -111,14 +142,6 @@ def main(page: ft.Page):
     page.padding = 14 if is_mobile else 28
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
 
-    style_map = {style.name: style for style in TONE_STYLES}
-    style_names = [style.name for style in TONE_STYLES]
-    initial_style_name = (
-        user_settings["tone_style"]
-        if user_settings["tone_style"] in style_map
-        else style_names[0]
-    )
-
     file_picker = ft.FilePicker()
     page.services.append(file_picker)
 
@@ -127,14 +150,17 @@ def main(page: ft.Page):
         try:
             save_settings(
                 {
-                    "tone_style": tone_dropdown.value or initial_style_name,
+                    "source_lang": state["source_lang"],
+                    "target_lang": state["target_lang"],
+                    "tone_style": state["am_tone"],
                     "theme_mode": "dark" if state["is_dark"] else "light",
-                    "mode": state["mode"],
+                    "mode": "to_pinyin" if state["target_lang"] == "zh" else "to_aminoac",
                     "max_history": state["max_history"],
                     "options": dict(translation_options),
                     "tts_voice_id": tts_settings["voice_id"],
                     "tts_rate": tts_settings["rate"],
                     "tts_reverse": tts_settings["reverse"],
+                    "saloye_voice": tts_settings["saloye_voice"],
                     "onboarding_completed": state["onboarding_completed"],
                 }
             )
@@ -178,33 +204,113 @@ def main(page: ft.Page):
                 return
         notify(ok_message)
 
-    def current_style():
-        return style_map.get(tone_dropdown.value, TONE_STYLES[0])
+    def active_am_style():
+        return am_style_map.get(state["am_tone"], AMINOAC_TONE_STYLES[0])
 
-    def translate_by_mode(source_text: str, style):
-        if state["mode"] == "to_pinyin":
-            return reverse_aminoac_to_pinyin(source_text, style, options=translation_options)
-        return detect_and_translate(source_text, style, options=translation_options)
+    def current_style():
+        """返回当前语言对生效的 ToneStyle（撒罗耶语默认无声调 SALOYE_STYLE）。"""
+        if state["target_lang"] == "sl" or (state["source_lang"] == "sl" and state["target_lang"] == "zh"):
+            return SALOYE_STYLE
+        return active_am_style()
+
+    def is_saloye_output() -> bool:
+        return state["target_lang"] == "sl"
+
+    def is_saloye_audio() -> bool:
+        return state["target_lang"] == "sl" or (
+            state["source_lang"] == "sl" and state["target_lang"] == "zh"
+        )
+
+    def update_saloye_ipa_bar():
+        if state["target_lang"] == "sl":
+            sl_text = (output_field.value or "").strip()
+        elif state["source_lang"] == "sl":
+            sl_text = (input_field.value or "").strip()
+        else:
+            sl_text = ""
+        if sl_text and not export_state["name"].endswith((".srt", ".vtt")):
+            ipa_text = saloye_to_ipa(sl_text)
+            saloye_ipa_text.value = f"IPA  {ipa_text}"
+            saloye_ipa_bar.visible = bool(ipa_text)
+        else:
+            saloye_ipa_text.value = ""
+            saloye_ipa_bar.visible = False
+
+    def translate_by_mode(source_text: str, style=None):
+        src, dst = state["source_lang"], state["target_lang"]
+        if src == "zh" and dst == "am":
+            return detect_and_translate(source_text, active_am_style(), options=translation_options)
+        if src == "zh" and dst == "sl":
+            return detect_and_translate(source_text, SALOYE_STYLE, options=translation_options)
+        if src == "am" and dst == "zh":
+            return reverse_aminoac_to_pinyin(source_text, active_am_style(), options=translation_options)
+        if src == "sl" and dst == "zh":
+            return reverse_aminoac_to_pinyin(source_text, SALOYE_STYLE, options=translation_options)
+        if src == "am" and dst == "sl":
+            return aminoac_to_saloye(source_text)
+        if src == "sl" and dst == "am":
+            return saloye_to_aminoac(source_text, active_am_style(), options=translation_options)
+        return source_text
+
+    def history_style_label() -> str:
+        src, dst = state["source_lang"], state["target_lang"]
+        if src == "zh" and dst == "am":
+            return state["am_tone"]
+        if src == "zh" and dst == "sl":
+            return "撒罗耶语"
+        if dst == "am":
+            return f"{LANG_SHORT_MAP[src]}→{LANG_SHORT_MAP[dst]}·{state['am_tone']}"
+        return f"{LANG_SHORT_MAP[src]}→{LANG_SHORT_MAP[dst]}"
 
     def retranslate_if_present(reason: str):
         p = palette()
         source_text = (input_field.value or "").strip()
         if source_text and (output_field.value or "").strip() and not export_state["name"].endswith((".srt", ".vtt")):
             try:
-                output_field.value = translate_by_mode(source_text, current_style())
+                output_field.value = translate_by_mode(source_text)
                 status_text.value = reason
                 status_text.color = p["muted"]
             except Exception as exc:
                 status_text.value = f"翻译失败：{exc}"
                 status_text.color = p["error"]
+        update_saloye_ipa_bar()
 
     def get_text_to_speak() -> str:
-        return (input_field.value or "").strip() or (output_field.value or "").strip()
+        if is_saloye_audio():
+            if state["source_lang"] == "sl" and state["target_lang"] == "zh":
+                return (input_field.value or "").strip()
+            out = (output_field.value or "").strip()
+            if out:
+                return out
+            src = (input_field.value or "").strip()
+            return translate_by_mode(src) if src else ""
+        if state["source_lang"] == "zh":
+            return (input_field.value or "").strip() or (output_field.value or "").strip()
+        return (output_field.value or "").strip() or (input_field.value or "").strip()
 
     def source_hint_text() -> str:
-        if state["mode"] == "to_pinyin":
-            return "粘贴阿米诺斯语文本，还原为正常词序的拼音或词典原文..."
+        src = state["source_lang"]
+        if src == "am":
+            return "粘贴阿米诺斯语文本..."
+        if src == "sl":
+            return "粘贴撒罗耶语文本..."
         return f"输入中文内容，或导入 {ext_label} 文档/字幕..."
+
+    def target_hint_text() -> str:
+        dst = state["target_lang"]
+        if dst == "zh":
+            return "还原结果"
+        if dst == "sl":
+            return "撒罗耶语译文（默认无声调）"
+        return "阿米诺斯语译文"
+
+    def target_sub_hint() -> str:
+        dst = state["target_lang"]
+        if dst == "am":
+            return active_am_style().description
+        if dst == "sl":
+            return "默认无声调 · 宽式 IPA"
+        return "词典 / 拼音还原"
 
     # --- 顶部与输入输出控件 ---
     p0 = palette()
@@ -222,9 +328,7 @@ def main(page: ft.Page):
         padding=ft.Padding.symmetric(horizontal=6, vertical=2),
     )
 
-    source_label = ft.Text("中文 / 原文", size=15, weight=ft.FontWeight.W_600, color=p0["primary"])
-    restored_label = ft.Text("拼音 / 词典还原", size=15, weight=ft.FontWeight.W_600, color=p0["primary"])
-    tone_desc_text = ft.Text(value=style_map[initial_style_name].description, size=12, color=p0["muted"])
+    tone_desc_text = ft.Text(value=target_sub_hint(), size=11, color=p0["muted"], max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
     selected_file_text = ft.Text(value="", size=12, color=p0["primary"], max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
     char_count_text = ft.Text(value="0 字符", size=12, color=p0["muted"])
     status_text = ft.Text(
@@ -233,6 +337,12 @@ def main(page: ft.Page):
         color=p0["muted"],
     )
     progress_ring = ft.ProgressRing(width=14, height=14, stroke_width=2, visible=False)
+
+    def on_input_text_change(e):
+        char_count_text.value = f"{len(input_field.value or '')} 字符"
+        if state["source_lang"] == "sl":
+            update_saloye_ipa_bar()
+        page.update()
 
     input_field = ft.TextField(
         multiline=True,
@@ -245,7 +355,7 @@ def main(page: ft.Page):
         hint_text=source_hint_text(),
         text_size=16 if is_mobile else 17,
         color=p0["text"],
-        on_change=lambda e: (setattr(char_count_text, "value", f"{len(input_field.value or '')} 字符"), page.update()),
+        on_change=on_input_text_change,
     )
     output_field = ft.TextField(
         multiline=True,
@@ -255,28 +365,153 @@ def main(page: ft.Page):
         read_only=True,
         border=ft.InputBorder.NONE,
         filled=False,
-        hint_text="还原结果" if state["mode"] == "to_pinyin" else "翻译结果",
+        hint_text=target_hint_text(),
         text_size=16 if is_mobile else 17,
         color=p0["primary"],
     )
 
-    def on_tone_select(e):
-        style = current_style()
-        tone_desc_text.value = style.description
+    # --- 谷歌翻译式语言下拉抽屉 + 阿米诺斯语三声调切换胶囊 ---
+    am_tone_pills = {}
+
+    def refresh_am_tone_pills():
+        p = palette()
+        active_name = state["am_tone"]
+        for name, (pill_box, pill_label) in am_tone_pills.items():
+            is_active = name == active_name
+            pill_box.bgcolor = p["primary_soft"] if is_active else ft.Colors.TRANSPARENT
+            pill_box.border = ft.Border.all(1, p["primary"] if is_active else p["border"])
+            pill_label.color = p["primary"] if is_active else p["muted"]
+            pill_label.weight = ft.FontWeight.W_600 if is_active else ft.FontWeight.W_400
+
+    def on_am_tone_click(tone_name: str):
+        if state["am_tone"] == tone_name:
+            return
+        state["am_tone"] = tone_name
+        refresh_am_tone_pills()
+        tone_desc_text.value = target_sub_hint()
         persist_settings()
-        retranslate_if_present(f"已切换为「{style.name}」并重新翻译")
+        retranslate_if_present(f"已切换为「{tone_name}」并重新翻译")
         page.update()
 
-    tone_dropdown = ft.Dropdown(
-        value=initial_style_name,
-        options=[ft.dropdown.Option(name) for name in style_names],
-        width=140,
+    tone_pill_controls = []
+    for style in AMINOAC_TONE_STYLES:
+        pill_label = ft.Text(style.name, size=12)
+        pill_box = ft.Container(
+            content=pill_label,
+            border_radius=14,
+            padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+            tooltip=style.description,
+            ink=True,
+            on_click=lambda e, n=style.name: on_am_tone_click(n),
+        )
+        am_tone_pills[style.name] = (pill_box, pill_label)
+        tone_pill_controls.append(pill_box)
+    refresh_am_tone_pills()
+
+    am_tone_row = ft.Row(
+        controls=tone_pill_controls,
+        spacing=4,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        visible=(state["target_lang"] == "am"),
+    )
+
+    def sync_language_ui(reason: str = None, retranslate: bool = True):
+        state["mode"] = "to_pinyin" if state["target_lang"] == "zh" else "to_aminoac"
+        source_lang_dropdown.value = state["source_lang"]
+        target_lang_dropdown.value = state["target_lang"]
+        am_tone_row.visible = state["target_lang"] == "am"
+        source_speak_button.visible = state["source_lang"] == "sl"
+        refresh_am_tone_pills()
+        tone_desc_text.value = target_sub_hint()
+        input_field.hint_text = source_hint_text()
+        output_field.hint_text = target_hint_text()
+        update_speak_tooltip()
+        persist_settings()
+        if retranslate:
+            retranslate_if_present(
+                reason
+                or f"已切换：{LANG_NAME_MAP[state['source_lang']]} → {LANG_NAME_MAP[state['target_lang']]}"
+            )
+        else:
+            update_saloye_ipa_bar()
+            if reason:
+                status_text.value = reason
+                status_text.color = palette()["muted"]
+        page.update()
+
+    def on_source_lang_select(e):
+        new_src = source_lang_dropdown.value
+        if not new_src or new_src == state["source_lang"]:
+            return
+        old_src = state["source_lang"]
+        state["source_lang"] = new_src
+        if state["target_lang"] == new_src:
+            state["target_lang"] = old_src
+        sync_language_ui()
+
+    def on_target_lang_select(e):
+        new_dst = target_lang_dropdown.value
+        if not new_dst or new_dst == state["target_lang"]:
+            return
+        old_dst = state["target_lang"]
+        state["target_lang"] = new_dst
+        if state["source_lang"] == new_dst:
+            state["source_lang"] = old_dst
+        sync_language_ui()
+
+    source_lang_dropdown = ft.Dropdown(
+        value=state["source_lang"],
+        options=[ft.dropdown.Option(key=k, text=v) for k, v in LANG_OPTIONS],
+        width=142,
         dense=True,
         border=ft.InputBorder.NONE,
         text_size=15,
         color=p0["primary"],
         text_style=ft.TextStyle(weight=ft.FontWeight.W_600, color=p0["primary"]),
-        on_select=on_tone_select,
+        on_select=on_source_lang_select,
+    )
+    target_lang_dropdown = ft.Dropdown(
+        value=state["target_lang"],
+        options=[ft.dropdown.Option(key=k, text=v) for k, v in LANG_OPTIONS],
+        width=142,
+        dense=True,
+        border=ft.InputBorder.NONE,
+        text_size=15,
+        color=p0["primary"],
+        text_style=ft.TextStyle(weight=ft.FontWeight.W_600, color=p0["primary"]),
+        on_select=on_target_lang_select,
+    )
+
+    saloye_ipa_text = ft.Text(
+        value="",
+        size=12,
+        color=p0["muted"],
+        selectable=True,
+        max_lines=2,
+        overflow=ft.TextOverflow.ELLIPSIS,
+        expand=True,
+    )
+    copy_ipa_button = ft.IconButton(
+        icon=ft.Icons.RECORD_VOICE_OVER,
+        icon_size=16,
+        icon_color=p0["muted"],
+        tooltip="复制宽式 IPA 拟音",
+        on_click=lambda e: copy_to_clipboard(
+            (saloye_ipa_text.value or "").removeprefix("IPA  ").strip(),
+            "已复制宽式 IPA",
+        ),
+    )
+    saloye_ipa_bar = ft.Container(
+        visible=False,
+        bgcolor=p0["bg"],
+        border=ft.Border.all(1, p0["divider"]),
+        border_radius=6,
+        padding=ft.Padding.symmetric(horizontal=8, vertical=2),
+        content=ft.Row(
+            [saloye_ipa_text, copy_ipa_button],
+            spacing=4,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
     )
 
     # --- 历史面板与弹窗控制器 ---
@@ -285,12 +520,23 @@ def main(page: ft.Page):
             input_field.value = rec.input
             char_count_text.value = f"{len(rec.input)} 字符"
         output_field.value = rec.output
-        if rec.style in style_map:
-            tone_dropdown.value = rec.style
-            tone_desc_text.value = style_map[rec.style].description
-        status_text.value = f"已恢复 {rec.timestamp} 的记录"
-        status_text.color = palette()["muted"]
-        page.update()
+        rec_style = rec.style or ""
+        if rec_style in am_style_map:
+            state["source_lang"], state["target_lang"], state["am_tone"] = "zh", "am", rec_style
+        elif rec_style == "撒罗耶语":
+            state["source_lang"], state["target_lang"] = "zh", "sl"
+        elif rec_style.startswith("阿→撒"):
+            state["source_lang"], state["target_lang"] = "am", "sl"
+        elif rec_style.startswith("撒→阿"):
+            state["source_lang"], state["target_lang"] = "sl", "am"
+            parts = rec_style.split("·")
+            if len(parts) > 1 and parts[1] in am_style_map:
+                state["am_tone"] = parts[1]
+        elif rec_style.startswith("撒→中") or rec_style.startswith("撒罗耶语·还原"):
+            state["source_lang"], state["target_lang"] = "sl", "zh"
+        elif rec_style.startswith("阿→中") or rec_style.endswith("·还原"):
+            state["source_lang"], state["target_lang"] = "am", "zh"
+        sync_language_ui(reason=f"已恢复 {rec.timestamp} 的记录", retranslate=False)
 
     history_panel = HistoryPanel(
         page=page,
@@ -332,17 +578,60 @@ def main(page: ft.Page):
         on_click=lambda e: page.show_dialog(rules_dialog),
     )
 
+    async def speak_saloye_word(sl_text: str):
+        """在词典与派生器中一键试听任意撒罗耶语词条（正向 IPA 拟音）。"""
+        if not tts_enabled:
+            notify("当前平台/环境暂不支持朗读")
+            return
+        word = (sl_text or "").strip()
+        if not word:
+            return
+        if state["is_speaking"]:
+            notify("正在朗读中，请稍候")
+            return
+        state["is_speaking"] = True
+        try:
+            if audio_backend == "desktop":
+                def _run():
+                    with audio_lock:
+                        speak_saloye_neural_or_fallback(
+                            word,
+                            TEMP_AUDIO,
+                            HISTORY_DIR,
+                            saloye_voice=tts_settings["saloye_voice"],
+                            sapi_voice_id=tts_settings["voice_id"],
+                            rate=tts_settings["rate"],
+                        )
+                await asyncio.to_thread(_run)
+            elif audio_backend == "android_tts":
+                await asyncio.to_thread(speak_android_native, saloye_to_speech_text(word), tts_settings["rate"])
+            elif audio_backend == "gtts" and FLET_AUDIO_AVAILABLE:
+                os.makedirs(HISTORY_DIR, exist_ok=True)
+                mp3_path = os.path.join(HISTORY_DIR, "saloye_preview.mp3")
+                await asyncio.to_thread(synthesize_gtts_mp3, saloye_to_speech_text(word), mp3_path, "en")
+                await play_with_flet_audio(page, mp3_path)
+        except Exception as exc:
+            notify(f"试听失败：{exc}", is_error=True)
+        finally:
+            state["is_speaking"] = False
+
     dict_ctrl = DictDialogController(
         page=page,
         file_picker=file_picker,
         get_palette=palette,
         notify=notify,
         on_dict_updated=retranslate_if_present,
+        copy_to_clipboard=copy_to_clipboard,
+        speak_saloye=speak_saloye_word,
     )
 
     def update_speak_tooltip():
         if not tts_enabled:
             speak_button.tooltip = "当前平台暂不支持朗读"
+        elif is_saloye_audio():
+            sv = tts_settings.get("saloye_voice", "tr-TR-AhmetNeural")
+            label = "离线 SAPI5 韵律" if sv == "offline_sapi" or not EDGE_TTS_AVAILABLE else f"丝路神经语音 {sv}"
+            speak_button.tooltip = f"撒罗耶语朗读（{label}，语速 {tts_settings['rate']}）"
         elif tts_settings["reverse"] and audio_backend != "gtts":
             speak_button.tooltip = f"倒放朗读（语速 {tts_settings['rate']}）"
         else:
@@ -361,6 +650,7 @@ def main(page: ft.Page):
         set_busy=set_busy,
         notify=notify,
         update_speak_tooltip=update_speak_tooltip,
+        is_saloye_active=is_saloye_audio,
     )
 
     # --- 核心事件处理 ---
@@ -370,16 +660,16 @@ def main(page: ft.Page):
             notify("请输入要处理的内容")
             return
         try:
-            style = current_style()
-            translated = translate_by_mode(source_text, style)
+            translated = translate_by_mode(source_text)
             output_field.value = translated
             export_state.update({"name": "translated.txt", "ext": "txt", "source_path": None})
-            status_text.value = "还原完成" if state["mode"] == "to_pinyin" else "翻译完成"
+            update_saloye_ipa_bar()
+            status_text.value = "还原完成" if state["target_lang"] == "zh" else "翻译完成"
             status_text.color = palette()["muted"]
-            hist_style = f"{style.name}·还原" if state["mode"] == "to_pinyin" else style.name
-            history_panel.add_record(source_text, translated, hist_style)
+            history_panel.add_record(source_text, translated, history_style_label())
         except Exception as exc:
             output_field.value = ""
+            update_saloye_ipa_bar()
             notify(f"翻译失败：{exc}", is_error=True)
         page.update()
 
@@ -389,6 +679,7 @@ def main(page: ft.Page):
         selected_file_text.value = ""
         char_count_text.value = "0 字符"
         export_state.update({"name": "translated.txt", "ext": "txt", "source_path": None})
+        update_saloye_ipa_bar()
         status_text.value = "已清空"
         status_text.color = palette()["muted"]
         page.update()
@@ -415,18 +706,20 @@ def main(page: ft.Page):
                 process_file_to_text, file_path, style, None, dict(translation_options)
             )
             output_field.value = result_text
+            file_suffix = "saloye" if is_saloye_style(style) else "aminoac"
             if is_sub:
-                export_state.update({"name": f"{stem}_aminoac.{ext}", "ext": ext, "source_path": file_path})
+                export_state.update({"name": f"{stem}_{file_suffix}.{ext}", "ext": ext, "source_path": file_path})
                 tag = "[字幕]"
             elif ext == "docx" and DOCX_SUPPORT:
-                export_state.update({"name": f"{stem}_aminoac.docx", "ext": "docx", "source_path": file_path})
+                export_state.update({"name": f"{stem}_{file_suffix}.docx", "ext": "docx", "source_path": file_path})
                 tag = "[文档]"
             elif ext == "pdf" and PDF_EXPORT_SUPPORT:
-                export_state.update({"name": f"{stem}_aminoac.pdf", "ext": "pdf", "source_path": file_path})
+                export_state.update({"name": f"{stem}_{file_suffix}.pdf", "ext": "pdf", "source_path": file_path})
                 tag = "[文档]"
             else:
-                export_state.update({"name": f"{stem}_aminoac.txt", "ext": "txt", "source_path": file_path})
+                export_state.update({"name": f"{stem}_{file_suffix}.txt", "ext": "txt", "source_path": file_path})
                 tag = "[文档]"
+            update_saloye_ipa_bar()
             history_panel.add_record(f"{tag} {file_name}", result_text, style)
             notify(f"{'字幕' if is_sub else '文档'}翻译完成：{file_name}")
         except Exception as exc:
@@ -560,29 +853,46 @@ def main(page: ft.Page):
 
         state["is_speaking"] = True
         speak_button.disabled = True
-        mode_label = "倒放朗读" if (tts_settings["reverse"] and audio_backend != "gtts") else "原音朗读"
+        saloye_mode = is_saloye_audio()
+        mode_label = (
+            "撒罗耶语拟音朗读"
+            if saloye_mode
+            else ("倒放朗读" if (tts_settings["reverse"] and audio_backend != "gtts") else "原音朗读")
+        )
         set_busy(True, f"正在生成并{mode_label}...")
         try:
             if audio_backend == "desktop":
                 def _run_tts():
                     with audio_lock:
-                        speak_text_in_thread(
-                            text,
-                            TEMP_AUDIO,
-                            HISTORY_DIR,
-                            voice_id=tts_settings["voice_id"],
-                            rate=tts_settings["rate"],
-                            reverse=tts_settings["reverse"],
-                        )
+                        if saloye_mode:
+                            speak_saloye_neural_or_fallback(
+                                text,
+                                TEMP_AUDIO,
+                                HISTORY_DIR,
+                                saloye_voice=tts_settings["saloye_voice"],
+                                sapi_voice_id=tts_settings["voice_id"],
+                                rate=tts_settings["rate"],
+                            )
+                        else:
+                            speak_text_in_thread(
+                                text,
+                                TEMP_AUDIO,
+                                HISTORY_DIR,
+                                voice_id=tts_settings["voice_id"],
+                                rate=tts_settings["rate"],
+                                reverse=tts_settings["reverse"],
+                            )
 
                 await asyncio.to_thread(_run_tts)
             elif audio_backend == "android_tts":
-                if not tts_settings["reverse"]:
-                    await asyncio.to_thread(speak_android_native, text, tts_settings["rate"])
+                spoken = saloye_to_speech_text(text) if saloye_mode else text
+                use_reverse = False if saloye_mode else tts_settings["reverse"]
+                if not use_reverse:
+                    await asyncio.to_thread(speak_android_native, spoken, tts_settings["rate"])
                 elif FLET_AUDIO_AVAILABLE:
                     os.makedirs(HISTORY_DIR, exist_ok=True)
                     wav_path = os.path.join(HISTORY_DIR, "android_reversed.wav")
-                    await asyncio.to_thread(synthesize_android_wav, text, wav_path, tts_settings["rate"], True)
+                    await asyncio.to_thread(synthesize_android_wav, spoken, wav_path, tts_settings["rate"], True)
                     await play_with_flet_audio(page, wav_path)
                 else:
                     notify("倒放播放需安装可选包 flet-audio；当前可先在设置中导出倒放 WAV")
@@ -593,7 +903,10 @@ def main(page: ft.Page):
                     return
                 os.makedirs(HISTORY_DIR, exist_ok=True)
                 mp3_path = os.path.join(HISTORY_DIR, "mobile_gtts.mp3")
-                await asyncio.to_thread(synthesize_gtts_mp3, text, mp3_path)
+                spoken = saloye_to_speech_text(text) if saloye_mode else text
+                await asyncio.to_thread(
+                    synthesize_gtts_mp3, spoken, mp3_path, "en" if saloye_mode else "zh-CN"
+                )
                 await play_with_flet_audio(page, mp3_path)
 
             status_text.value = "朗读完成"
@@ -636,6 +949,22 @@ def main(page: ft.Page):
         on_click=batch_translate_click,
     )
     clear_button = ft.IconButton(icon=ft.Icons.CLEAR, icon_color=p0["muted"], tooltip="清空", on_click=clear_click)
+    async def speak_source_saloye_click(e):
+        text = (input_field.value or "").strip()
+        if not text:
+            notify("请先在左侧粘贴或输入撒罗耶语文本")
+            return
+        await speak_saloye_word(text)
+
+    source_speak_button = ft.IconButton(
+        icon=ft.Icons.VOLUME_UP,
+        icon_color=p0["primary"] if tts_enabled else p0["disabled"],
+        disabled=not tts_enabled,
+        visible=(state["source_lang"] == "sl"),
+        tooltip="直接朗读左侧撒罗耶语（正向 IPA 拟音）",
+        on_click=speak_source_saloye_click,
+    )
+
     copy_button = ft.IconButton(
         icon=ft.Icons.CONTENT_COPY,
         icon_color=p0["muted"],
@@ -671,42 +1000,39 @@ def main(page: ft.Page):
         on_click=translate_click,
     )
 
-    # --- 方向切换与两栏头部同步 ---
-    source_header_row = ft.Row(vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=6)
-    target_header_row = ft.Row(vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=8)
-    selected_file_box = ft.Container(selected_file_text, expand=True, padding=ft.Padding.only(left=4))
+    # --- 方向切换与两栏头部同步（谷歌翻译式双向语言下拉抽屉） ---
     tone_desc_box = ft.Container(tone_desc_text, expand=True)
-
-    def sync_mode_headers():
-        if state["mode"] == "to_pinyin":
-            source_header_row.controls = [tone_dropdown, tone_desc_box, selected_file_box, mode_toggle_button]
-            target_header_row.controls = [restored_label]
-        else:
-            source_header_row.controls = [source_label, selected_file_box, mode_toggle_button]
-            target_header_row.controls = [tone_dropdown, tone_desc_box]
+    selected_file_box = ft.Container(selected_file_text, expand=True, padding=ft.Padding.only(left=4))
 
     def toggle_mode_click(e):
-        state["mode"] = "to_pinyin" if state["mode"] == "to_aminoac" else "to_aminoac"
-        sync_mode_headers()
-        input_field.hint_text = source_hint_text()
-        output_field.hint_text = "还原结果" if state["mode"] == "to_pinyin" else "翻译结果"
+        state["source_lang"], state["target_lang"] = state["target_lang"], state["source_lang"]
         if (output_field.value or "").strip():
             input_field.value = output_field.value
             char_count_text.value = f"{len(input_field.value or '')} 字符"
-            output_field.value = translate_by_mode(input_field.value.strip(), current_style())
-        persist_settings()
-        status_text.value = "已切换为：阿米诺斯语 → 拼音还原" if state["mode"] == "to_pinyin" else "已切换为：中文 → 阿米诺斯语"
-        status_text.color = palette()["muted"]
-        page.update()
+            output_field.value = translate_by_mode(input_field.value.strip())
+        sync_language_ui(
+            reason=f"已互换语言：{LANG_NAME_MAP[state['source_lang']]} → {LANG_NAME_MAP[state['target_lang']]}",
+            retranslate=False,
+        )
 
     mode_toggle_button = ft.IconButton(
         icon=ft.Icons.SWAP_HORIZ,
         icon_size=20,
         icon_color=p0["primary"],
-        tooltip="切换方向：中文→阿米诺斯语 / 阿米诺斯语→拼音还原",
+        tooltip="互换源语言与目标语言",
         on_click=toggle_mode_click,
     )
-    sync_mode_headers()
+
+    source_header_row = ft.Row(
+        controls=[source_lang_dropdown, selected_file_box, mode_toggle_button],
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=6,
+    )
+    target_header_row = ft.Row(
+        controls=[target_lang_dropdown, am_tone_row, tone_desc_box],
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=8,
+    )
 
     # --- 布局组装 ---
     source_divider = ft.Divider(height=1, color=p0["divider"])
@@ -726,7 +1052,7 @@ def main(page: ft.Page):
                 source_divider,
                 ft.Container(input_field, expand=True),
                 ft.Row(
-                    [upload_button, batch_button, clear_button, ft.Container(expand=True), char_count_text, translate_button],
+                    [upload_button, batch_button, clear_button, source_speak_button, ft.Container(expand=True), char_count_text, translate_button],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     spacing=4,
                 ),
@@ -743,6 +1069,7 @@ def main(page: ft.Page):
                 target_header_row,
                 target_divider,
                 ft.Container(output_field, expand=True),
+                saloye_ipa_bar,
                 ft.Row(
                     [copy_button, speak_button, tts_ctrl.button, breakdown_button, save_button, ft.Container(expand=True), progress_ring, status_text],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -775,16 +1102,21 @@ def main(page: ft.Page):
         app_title.color = p["text"]
         version_text.color = p["muted"]
         version_badge.bgcolor = p["divider"]
-        source_label.color = p["primary"]
-        restored_label.color = p["primary"]
         selected_file_text.color = p["primary"]
         tone_desc_text.color = p["muted"]
         char_count_text.color = p["muted"]
         status_text.color = p["muted"]
         input_field.color = p["text"]
         output_field.color = p["primary"]
-        tone_dropdown.color = p["primary"]
-        tone_dropdown.text_style = ft.TextStyle(weight=ft.FontWeight.W_600, color=p["primary"])
+        for dd in (source_lang_dropdown, target_lang_dropdown):
+            dd.color = p["primary"]
+            dd.text_style = ft.TextStyle(weight=ft.FontWeight.W_600, color=p["primary"])
+        refresh_am_tone_pills()
+        source_speak_button.icon_color = p["primary"] if tts_enabled else p["disabled"]
+        saloye_ipa_text.color = p["muted"]
+        copy_ipa_button.icon_color = p["muted"]
+        saloye_ipa_bar.bgcolor = p["bg"]
+        saloye_ipa_bar.border = ft.Border.all(1, p["divider"])
         translate_button.bgcolor = p["primary"]
         source_divider.color = p["divider"]
         target_divider.color = p["divider"]

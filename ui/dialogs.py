@@ -1,28 +1,48 @@
 """Flet 各类弹窗与控制器（规则偏好、自定义词典、朗读设置、逐词对照、批量汇总）。"""
 import asyncio
 import os
+import sys
 
 import flet as ft
 
 from core.audio import (
+    EDGE_TTS_AVAILABLE,
+    SALOYE_NEURAL_VOICES,
     list_tts_voices,
     synthesize_android_wav,
     synthesize_audio,
+    synthesize_edge_tts_mp3,
     synthesize_gtts_mp3,
 )
 from core.community_dict import (
     DICT_SUBMISSION_URL,
     fetch_community_dict,
     fetch_community_index,
+    load_aminoac_core_dict,
     merge_community_dict_entries,
+    save_aminoac_core_dict,
 )
 from core.file_io import create_zip_from_files
+from core.saloye import (
+    SALOYE_LEXICON,
+    SALOYE_POS_LABELS,
+    SALOYE_POS_LOOKUP,
+    SALOYE_SOURCE_LABELS,
+    delete_saloye_lexicon_entry,
+    derive_saloye_form,
+    saloye_to_ipa,
+    saloye_to_neural_text,
+    saloye_to_sapi_xml,
+    saloye_to_speech_text,
+    save_saloye_lexicon_entry,
+)
 from core.translate import (
     CUSTOM_TRANSLATION_DICT,
     export_breakdown,
     export_custom_dict,
     format_breakdown,
     import_custom_dict,
+    is_saloye_style,
     save_custom_dict,
     translate_breakdown,
 )
@@ -32,6 +52,7 @@ _SOURCE_BADGE_MAP = {
     "punct": "标点",
     "ascii": "保留",
     "pinyin": "拼音",
+    **SALOYE_SOURCE_LABELS,
 }
 
 
@@ -97,7 +118,20 @@ def build_rules_dialog(
     )
 
 
+_DERIVATION_SPECS = (
+    ("plural", "复数 (-lar)", "古突厥复数，适用于名词/代词"),
+    ("agent", "施事者 (-pa)", "古藏施事后缀：从事某动作/行业者"),
+    ("abstract", "抽象状态 (-i/-yi)", "古波斯抽象名词化"),
+    ("adj", "形容词化 (-ig)", "古波斯名词派形容词"),
+    ("place", "处所馆舍 (-'xan)", "古波斯处所/场馆构词"),
+    ("causative", "轻动词使动 (+ kar)", "形容词/名词转为使动或动作动词"),
+    ("adverb", "方式副词 (+ La)", "古藏向格助词转方式副词"),
+)
+
+
 class DictDialogController:
+    """四标签一体化词典与形态中心：撒罗耶词典 / 阿米诺斯词典 / 撒语派生器 / 自定义词典。"""
+
     def __init__(
         self,
         page: ft.Page,
@@ -105,15 +139,114 @@ class DictDialogController:
         get_palette,
         notify,
         on_dict_updated,
+        copy_to_clipboard=None,
+        speak_saloye=None,
     ):
         self.page = page
         self.file_picker = file_picker
         self.get_palette = get_palette
         self.notify = notify
         self.on_dict_updated = on_dict_updated
+        self.copy_to_clipboard = copy_to_clipboard
+        self.speak_saloye = speak_saloye
+
+        self.active_tab = "saloye"
+        self.aminoac_entries = load_aminoac_core_dict()
 
         palette = self.get_palette()
-        self.list_view = ft.ListView(height=240, spacing=6, padding=0)
+
+        # --- Tab 切换栏 ---
+        self.tab_bar = ft.Row(spacing=6, wrap=True)
+        self.tab_body = ft.Column(spacing=8, tight=True)
+
+        # --- Tab 1: 撒罗耶词典控件 ---
+        self.sl_search = ft.TextField(
+            hint_text="搜索中文、撒罗耶语或 IPA...",
+            prefix_icon=ft.Icons.SEARCH,
+            dense=True,
+            height=38,
+            text_size=13,
+            expand=True,
+            content_padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+            on_change=lambda e: (self._refresh_saloye_list(), self.page.update()),
+        )
+        self.sl_source_filter = ft.Dropdown(
+            value="all",
+            width=118,
+            dense=True,
+            text_size=12,
+            options=[
+                ft.dropdown.Option(key="all", text="全部语源"),
+                *[
+                    ft.dropdown.Option(key=k, text=v)
+                    for k, v in SALOYE_SOURCE_LABELS.items()
+                    if k not in ("sl_comp", "sl_rule")
+                ],
+            ],
+            on_select=lambda e: (self._refresh_saloye_list(), self.page.update()),
+        )
+        self.sl_pos_filter = ft.Dropdown(
+            value="all",
+            width=108,
+            dense=True,
+            text_size=12,
+            options=[
+                ft.dropdown.Option(key="all", text="全部词性"),
+                *[ft.dropdown.Option(key=k, text=v) for k, v in SALOYE_POS_LABELS.items()],
+            ],
+            on_select=lambda e: (self._refresh_saloye_list(), self.page.update()),
+        )
+        self.sl_add_zh = ft.TextField(label="中文", hint_text="如：寒风", dense=True, expand=2)
+        self.sl_add_sl = ft.TextField(label="撒罗耶语", hint_text="如：Yel Grang", dense=True, expand=2)
+        self.sl_add_src = ft.Dropdown(
+            value="sl_lex",
+            width=98,
+            dense=True,
+            text_size=12,
+            options=[
+                ft.dropdown.Option(key=k, text=v)
+                for k, v in SALOYE_SOURCE_LABELS.items()
+                if k not in ("sl_comp", "sl_rule")
+            ],
+        )
+        self.sl_add_pos = ft.Dropdown(
+            value="n",
+            width=88,
+            dense=True,
+            text_size=12,
+            options=[ft.dropdown.Option(key=k, text=v) for k, v in SALOYE_POS_LABELS.items()],
+        )
+        self.sl_count_label = ft.Text("", size=11, color=palette["muted"])
+        self.sl_list_view = ft.ListView(height=250, spacing=6, padding=0)
+
+        # --- Tab 2: 阿米诺斯词典控件 ---
+        self.am_search = ft.TextField(
+            hint_text="搜索中文或阿米诺斯语...",
+            prefix_icon=ft.Icons.SEARCH,
+            dense=True,
+            height=38,
+            text_size=13,
+            content_padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+            on_change=lambda e: (self._refresh_aminoac_list(), self.page.update()),
+        )
+        self.am_add_zh = ft.TextField(label="中文", hint_text="如：海境", dense=True, expand=True)
+        self.am_add_val = ft.TextField(label="阿米诺斯语", hint_text="如：Haimgim", dense=True, expand=True)
+        self.am_list_view = ft.ListView(height=250, spacing=6, padding=0)
+
+        # --- Tab 3: 撒语派生器控件 ---
+        self.derive_input = ft.TextField(
+            label="输入撒罗耶语词根或中文词条",
+            hint_text="例如：Baliq / Tarik / Jang / 暗 / 书",
+            value="Baliq",
+            dense=True,
+            expand=True,
+            on_change=lambda e: (self._refresh_derive_list(), self.page.update()),
+        )
+        self.derive_hint = ft.Text("", size=12, color=palette["muted"])
+        self.derive_list_view = ft.ListView(height=270, spacing=6, padding=0)
+
+        # --- Tab 4: 自定义词典控件（完整保留原有功能） ---
+        self.list_view = ft.ListView(height=220, spacing=6, padding=0)
         self.search_field = ft.TextField(
             hint_text="搜索关键词或译文...",
             prefix_icon=ft.Icons.SEARCH,
@@ -135,8 +268,9 @@ class DictDialogController:
             dense=True,
             expand=True,
         )
+
         self.button = ft.TextButton(
-            content=f"词典（{len(CUSTOM_TRANSLATION_DICT)}）",
+            content=f"词典（{len(SALOYE_LEXICON)}）",
             icon=ft.Icons.BOOK,
             on_click=lambda e: self.open(),
         )
@@ -145,69 +279,17 @@ class DictDialogController:
             title=ft.Row(
                 [
                     ft.Icon(ft.Icons.BOOK, color=palette["primary"], size=20),
-                    ft.Text("自定义词典", size=18, weight=ft.FontWeight.W_600),
+                    ft.Text("词典与形态中心", size=18, weight=ft.FontWeight.W_600),
                 ],
                 spacing=8,
             ),
             content=ft.Container(
-                width=480,
+                width=620,
                 content=ft.Column(
                     [
-                        ft.Text("命中的词条将直接替换为目标译文，保存后立即生效。", size=12, color=palette["muted"]),
-                        ft.Row(
-                            [
-                                self.key_field,
-                                self.val_field,
-                                ft.IconButton(
-                                    icon=ft.Icons.ADD,
-                                    icon_color=palette["primary"],
-                                    tooltip="添加 / 更新词条",
-                                    on_click=self._add_entry,
-                                ),
-                            ],
-                            spacing=6,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
+                        self.tab_bar,
                         ft.Divider(height=1, color=palette["divider"]),
-                        self.search_field,
-                        self.list_view,
-                        ft.Row(
-                            [
-                                ft.TextButton(
-                                    content="合并导入",
-                                    icon=ft.Icons.FILE_UPLOAD,
-                                    on_click=self._import_merge,
-                                ),
-                                ft.TextButton(
-                                    content="覆盖导入",
-                                    icon=ft.Icons.SWAP_VERT,
-                                    on_click=self._import_replace,
-                                ),
-                                ft.Container(expand=True),
-                                ft.TextButton(
-                                    content="导出词典",
-                                    icon=ft.Icons.FILE_DOWNLOAD,
-                                    on_click=self._export_dict,
-                                ),
-                            ],
-                            spacing=4,
-                        ),
-                        ft.Row(
-                            [
-                                ft.TextButton(
-                                    content="在线词库",
-                                    icon=ft.Icons.CLOUD_DOWNLOAD,
-                                    on_click=self._open_community_dict,
-                                ),
-                                ft.TextButton(
-                                    content="投稿词库",
-                                    icon=ft.Icons.OPEN_IN_NEW,
-                                    on_click=self._open_submission_page,
-                                ),
-                                ft.Container(expand=True),
-                            ],
-                            spacing=4,
-                        ),
+                        self.tab_body,
                     ],
                     spacing=8,
                     tight=True,
@@ -218,14 +300,529 @@ class DictDialogController:
         )
 
     def update_label(self):
-        self.button.content = f"词典（{len(CUSTOM_TRANSLATION_DICT)}）"
+        self.button.content = f"词典（{len(SALOYE_LEXICON)}）"
 
-    def open(self, prefill_word: str = None):
+    def _switch_tab(self, tab_id: str, derive_seed: str = None):
+        self.active_tab = tab_id
+        if derive_seed:
+            self.derive_input.value = derive_seed
+        self._render_tabs()
+        self.page.update()
+
+    def open(self, prefill_word: str = None, tab: str = None):
+        self.aminoac_entries = load_aminoac_core_dict()
         if prefill_word is not None:
             self.key_field.value = prefill_word
             self.val_field.value = ""
-        self.refresh()
+            self.active_tab = "custom"
+        elif tab in ("saloye", "aminoac", "derive", "custom"):
+            self.active_tab = tab
+        self._render_tabs()
         self.page.show_dialog(self.dialog)
+
+    def _render_tabs(self):
+        palette = self.get_palette()
+        tabs = [
+            ("saloye", f"撒罗耶词典 ({len(SALOYE_LEXICON)})"),
+            ("aminoac", f"阿米诺斯词典 ({len(self.aminoac_entries)})"),
+            ("derive", "撒语派生器"),
+            ("custom", f"自定义 ({len(CUSTOM_TRANSLATION_DICT)})"),
+        ]
+        self.tab_bar.controls.clear()
+        for tid, label in tabs:
+            active = tid == self.active_tab
+            self.tab_bar.controls.append(
+                ft.Container(
+                    content=ft.Text(
+                        label,
+                        size=12,
+                        weight=ft.FontWeight.W_600 if active else ft.FontWeight.W_400,
+                        color=palette["primary"] if active else palette["muted"],
+                    ),
+                    bgcolor=palette["primary_soft"] if active else palette["bg"],
+                    border=ft.Border.all(1, palette["primary"] if active else palette["border"]),
+                    border_radius=16,
+                    padding=ft.Padding.symmetric(horizontal=12, vertical=6),
+                    ink=True,
+                    on_click=lambda e, t=tid: self._switch_tab(t),
+                )
+            )
+
+        self.tab_body.controls.clear()
+        if self.active_tab == "saloye":
+            self.tab_body.controls.extend(
+                [
+                    ft.Row(
+                        [
+                            self.sl_add_zh,
+                            self.sl_add_sl,
+                            self.sl_add_src,
+                            self.sl_add_pos,
+                            ft.IconButton(
+                                icon=ft.Icons.ADD,
+                                icon_color=palette["primary"],
+                                tooltip="写入 dicts/saloye.json 并立即生效",
+                                on_click=self._add_saloye_entry,
+                            ),
+                        ],
+                        spacing=6,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    ft.Row(
+                        [self.sl_search, self.sl_source_filter, self.sl_pos_filter],
+                        spacing=6,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    self.sl_count_label,
+                    self.sl_list_view,
+                ]
+            )
+            self._refresh_saloye_list()
+        elif self.active_tab == "aminoac":
+            self.tab_body.controls.extend(
+                [
+                    ft.Row(
+                        [
+                            self.am_add_zh,
+                            self.am_add_val,
+                            ft.IconButton(
+                                icon=ft.Icons.ADD,
+                                icon_color=palette["primary"],
+                                tooltip="写入 dicts/aminoac.json",
+                                on_click=self._add_aminoac_entry,
+                            ),
+                        ],
+                        spacing=6,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    self.am_search,
+                    self.am_list_view,
+                    ft.Row(
+                        [
+                            ft.TextButton(
+                                content="全部合并到自定义词典",
+                                icon=ft.Icons.LIBRARY_ADD,
+                                on_click=self._merge_all_aminoac_to_custom,
+                            ),
+                            ft.Container(expand=True),
+                        ],
+                        spacing=4,
+                    ),
+                ]
+            )
+            self._refresh_aminoac_list()
+        elif self.active_tab == "derive":
+            self.tab_body.controls.extend(
+                [
+                    ft.Row(
+                        [self.derive_input],
+                        spacing=6,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    self.derive_hint,
+                    self.derive_list_view,
+                ]
+            )
+            self._refresh_derive_list()
+        else:
+            self.tab_body.controls.extend(
+                [
+                    ft.Text("命中的词条将直接替换为目标译文（优先级高于内置词典），保存后立即生效。", size=12, color=palette["muted"]),
+                    ft.Row(
+                        [
+                            self.key_field,
+                            self.val_field,
+                            ft.IconButton(
+                                icon=ft.Icons.ADD,
+                                icon_color=palette["primary"],
+                                tooltip="添加 / 更新词条",
+                                on_click=self._add_entry,
+                            ),
+                        ],
+                        spacing=6,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    ft.Divider(height=1, color=palette["divider"]),
+                    self.search_field,
+                    self.list_view,
+                    ft.Row(
+                        [
+                            ft.TextButton(
+                                content="合并导入",
+                                icon=ft.Icons.FILE_UPLOAD,
+                                on_click=self._import_merge,
+                            ),
+                            ft.TextButton(
+                                content="覆盖导入",
+                                icon=ft.Icons.SWAP_VERT,
+                                on_click=self._import_replace,
+                            ),
+                            ft.Container(expand=True),
+                            ft.TextButton(
+                                content="导出词典",
+                                icon=ft.Icons.FILE_DOWNLOAD,
+                                on_click=self._export_dict,
+                            ),
+                        ],
+                        spacing=4,
+                    ),
+                    ft.Row(
+                        [
+                            ft.TextButton(
+                                content="在线词库",
+                                icon=ft.Icons.CLOUD_DOWNLOAD,
+                                on_click=self._open_community_dict,
+                            ),
+                            ft.TextButton(
+                                content="投稿词库",
+                                icon=ft.Icons.OPEN_IN_NEW,
+                                on_click=self._open_submission_page,
+                            ),
+                            ft.Container(expand=True),
+                        ],
+                        spacing=4,
+                    ),
+                ]
+            )
+            self.refresh()
+
+    def _refresh_saloye_list(self):
+        palette = self.get_palette()
+        self.sl_list_view.controls.clear()
+        query = (self.sl_search.value or "").strip().lower()
+        src_filter = self.sl_source_filter.value or "all"
+        pos_filter = self.sl_pos_filter.value or "all"
+
+        matched = []
+        for zh, (sl, src, ipa) in SALOYE_LEXICON.items():
+            pos = SALOYE_POS_LOOKUP.get(zh, "")
+            if src_filter != "all" and src != src_filter:
+                continue
+            if pos_filter != "all" and pos != pos_filter:
+                continue
+            if query and not (
+                query in zh.lower() or query in sl.lower() or query in ipa.lower()
+            ):
+                continue
+            matched.append((zh, sl, src, ipa, pos))
+
+        total = len(matched)
+        limit = 80
+        shown = matched[:limit]
+        self.sl_count_label.value = (
+            f"共匹配 {total} / {len(SALOYE_LEXICON)} 条（当前展示前 {len(shown)} 条，输入关键词可精确筛选）"
+            if total > limit
+            else f"共匹配 {total} / {len(SALOYE_LEXICON)} 条"
+        )
+        if not shown:
+            self.sl_list_view.controls.append(
+                ft.Container(
+                    content=ft.Text("未找到匹配的撒罗耶语词条", color=palette["muted"], size=13),
+                    padding=16,
+                    alignment=ft.Alignment(0, 0),
+                )
+            )
+            return
+
+        for zh, sl, src, ipa, pos in shown:
+            src_label = SALOYE_SOURCE_LABELS.get(src, src)
+            pos_label = SALOYE_POS_LABELS.get(pos, "")
+
+            def _del_sl(_, k=zh):
+                try:
+                    delete_saloye_lexicon_entry(k)
+                except Exception as exc:
+                    self.notify(f"删除失败：{exc}", is_error=True)
+                    return
+                self.update_label()
+                self._render_tabs()
+                self.on_dict_updated(f"已从撒罗耶词典删除「{k}」并重新翻译")
+                self.page.update()
+
+            async def _speak_sl(_, text_to_say=sl):
+                if self.speak_saloye:
+                    await self.speak_saloye(text_to_say)
+
+            badges = [
+                ft.Container(
+                    content=ft.Text(src_label, size=10, color=palette["primary"]),
+                    bgcolor=palette["primary_soft"],
+                    border_radius=4,
+                    padding=ft.Padding.symmetric(horizontal=5, vertical=2),
+                )
+            ]
+            if pos_label:
+                badges.append(
+                    ft.Container(
+                        content=ft.Text(pos_label, size=10, color=palette["muted"]),
+                        bgcolor=palette["surface"],
+                        border=ft.Border.all(1, palette["border"]),
+                        border_radius=4,
+                        padding=ft.Padding.symmetric(horizontal=5, vertical=2),
+                    )
+                )
+
+            action_btns = []
+            if self.speak_saloye:
+                action_btns.append(
+                    ft.IconButton(
+                        icon=ft.Icons.VOLUME_UP,
+                        icon_size=16,
+                        icon_color=palette["muted"],
+                        tooltip="试听撒罗耶语发音",
+                        on_click=_speak_sl,
+                    )
+                )
+            action_btns.append(
+                ft.IconButton(
+                    icon=ft.Icons.AUTO_FIX_HIGH,
+                    icon_size=16,
+                    icon_color=palette["muted"],
+                    tooltip="在派生器中查看变形",
+                    on_click=lambda e, root=sl: self._switch_tab("derive", derive_seed=root),
+                )
+            )
+            action_btns.append(
+                ft.IconButton(
+                    icon=ft.Icons.DELETE_OUTLINE,
+                    icon_size=16,
+                    icon_color=palette["muted"],
+                    tooltip="从 dicts/saloye.json 删除",
+                    on_click=_del_sl,
+                )
+            )
+
+            self.sl_list_view.controls.append(
+                ft.Container(
+                    bgcolor=palette["bg"],
+                    border=ft.Border.all(1, palette["border"]),
+                    border_radius=6,
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=5),
+                    content=ft.Row(
+                        [
+                            ft.Text(zh, size=13, weight=ft.FontWeight.W_600, color=palette["text"], expand=2),
+                            ft.Column(
+                                [
+                                    ft.Text(sl, size=13, color=palette["primary"], weight=ft.FontWeight.W_500),
+                                    ft.Text(ipa, size=11, color=palette["muted"]),
+                                ],
+                                spacing=1,
+                                expand=3,
+                            ),
+                            ft.Row(badges, spacing=4),
+                            ft.Row(action_btns, spacing=0),
+                        ],
+                        spacing=6,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                )
+            )
+
+    def _add_saloye_entry(self, e):
+        zh = (self.sl_add_zh.value or "").strip()
+        sl = (self.sl_add_sl.value or "").strip()
+        if not zh or not sl:
+            self.notify("请同时填写中文词条与撒罗耶语译文", is_error=True)
+            return
+        try:
+            save_saloye_lexicon_entry(
+                zh,
+                sl,
+                source=self.sl_add_src.value or "sl_lex",
+                pos=self.sl_add_pos.value or "n",
+            )
+        except Exception as exc:
+            self.notify(f"写入撒罗耶词典失败：{exc}", is_error=True)
+            return
+        self.sl_add_zh.value = ""
+        self.sl_add_sl.value = ""
+        self.update_label()
+        self._render_tabs()
+        self.on_dict_updated(f"已添加撒罗耶词条「{zh} → {sl}」并重新翻译")
+        self.page.update()
+
+    def _refresh_aminoac_list(self):
+        palette = self.get_palette()
+        self.am_list_view.controls.clear()
+        query = (self.am_search.value or "").strip().lower()
+        items = [
+            (k, v)
+            for k, v in self.aminoac_entries.items()
+            if not query or query in k.lower() or query in v.lower()
+        ]
+        if not items:
+            self.am_list_view.controls.append(
+                ft.Container(
+                    content=ft.Text("未找到匹配的阿米诺斯语词条", color=palette["muted"], size=13),
+                    padding=16,
+                    alignment=ft.Alignment(0, 0),
+                )
+            )
+            return
+
+        for zh, am in items:
+            def _merge_one(_, k=zh, v=am):
+                merge_community_dict_entries({k: v})
+                self._render_tabs()
+                self.on_dict_updated(f"已将「{k} → {v}」加入自定义词典并重新翻译")
+                self.page.update()
+
+            def _del_am(_, k=zh):
+                updated = dict(self.aminoac_entries)
+                updated.pop(k, None)
+                try:
+                    self.aminoac_entries = save_aminoac_core_dict(updated)
+                except Exception as exc:
+                    self.notify(f"保存失败：{exc}", is_error=True)
+                    return
+                self._render_tabs()
+                self.notify(f"已从阿米诺斯核心词典删除「{k}」")
+                self.page.update()
+
+            self.am_list_view.controls.append(
+                ft.Container(
+                    bgcolor=palette["bg"],
+                    border=ft.Border.all(1, palette["border"]),
+                    border_radius=6,
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=6),
+                    content=ft.Row(
+                        [
+                            ft.Text(zh, size=13, weight=ft.FontWeight.W_600, color=palette["text"], expand=True),
+                            ft.Text("→", size=13, color=palette["muted"]),
+                            ft.Text(am, size=13, color=palette["primary"], expand=True),
+                            ft.IconButton(
+                                icon=ft.Icons.ADD_CIRCLE_OUTLINE,
+                                icon_size=17,
+                                icon_color=palette["muted"],
+                                tooltip="合并到自定义词典生效",
+                                on_click=_merge_one,
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.DELETE_OUTLINE,
+                                icon_size=17,
+                                icon_color=palette["muted"],
+                                tooltip="从 dicts/aminoac.json 删除",
+                                on_click=_del_am,
+                            ),
+                        ],
+                        spacing=6,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                )
+            )
+
+    def _add_aminoac_entry(self, e):
+        zh = (self.am_add_zh.value or "").strip()
+        am = (self.am_add_val.value or "").strip()
+        if not zh or not am:
+            self.notify("请同时填写中文与阿米诺斯语译文", is_error=True)
+            return
+        updated = dict(self.aminoac_entries)
+        updated[zh] = am
+        try:
+            self.aminoac_entries = save_aminoac_core_dict(updated)
+        except Exception as exc:
+            self.notify(f"保存阿米诺斯词典失败：{exc}", is_error=True)
+            return
+        self.am_add_zh.value = ""
+        self.am_add_val.value = ""
+        self._render_tabs()
+        self.notify(f"已写入阿米诺斯词典：「{zh} → {am}」")
+        self.page.update()
+
+    def _merge_all_aminoac_to_custom(self, e):
+        if not self.aminoac_entries:
+            self.notify("阿米诺斯核心词典为空")
+            return
+        merged = merge_community_dict_entries(self.aminoac_entries)
+        self._render_tabs()
+        self.on_dict_updated(f"已合并全部 {len(self.aminoac_entries)} 条阿米诺斯核心词到自定义词典（现共 {len(merged)} 条）")
+        self.page.update()
+
+    def _refresh_derive_list(self):
+        palette = self.get_palette()
+        self.derive_list_view.controls.clear()
+        raw = (self.derive_input.value or "").strip()
+        if not raw:
+            self.derive_hint.value = "输入任意撒罗耶语词根（如 Baliq / Tarik）或中文词（如 暗 / 战 / 书）"
+            return
+
+        if raw in SALOYE_LEXICON:
+            root_sl, src, root_ipa = SALOYE_LEXICON[raw]
+            pos_label = SALOYE_POS_LABELS.get(SALOYE_POS_LOOKUP.get(raw, ""), "")
+            self.derive_hint.value = (
+                f"已查到词条「{raw}」→ {root_sl} {root_ipa}"
+                + (f" · {pos_label}" if pos_label else "")
+            )
+        else:
+            root_sl = raw
+            self.derive_hint.value = f"当前词根：{root_sl} {saloye_to_ipa(root_sl)}"
+
+        for kind, label, desc in _DERIVATION_SPECS:
+            derived = derive_saloye_form(root_sl, kind)
+            ipa = saloye_to_ipa(derived)
+
+            async def _copy_d(_, text_val=derived):
+                if self.copy_to_clipboard:
+                    await self.copy_to_clipboard(text_val, f"已复制：{text_val}")
+
+            async def _speak_d(_, text_val=derived):
+                if self.speak_saloye:
+                    await self.speak_saloye(text_val)
+
+            btns = []
+            if self.speak_saloye:
+                btns.append(
+                    ft.IconButton(
+                        icon=ft.Icons.VOLUME_UP,
+                        icon_size=16,
+                        icon_color=palette["muted"],
+                        tooltip="试听发音",
+                        on_click=_speak_d,
+                    )
+                )
+            if self.copy_to_clipboard:
+                btns.append(
+                    ft.IconButton(
+                        icon=ft.Icons.CONTENT_COPY,
+                        icon_size=16,
+                        icon_color=palette["muted"],
+                        tooltip="复制派生词",
+                        on_click=_copy_d,
+                    )
+                )
+
+            self.derive_list_view.controls.append(
+                ft.Container(
+                    bgcolor=palette["bg"],
+                    border=ft.Border.all(1, palette["border"]),
+                    border_radius=6,
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=6),
+                    content=ft.Row(
+                        [
+                            ft.Column(
+                                [
+                                    ft.Text(label, size=12, weight=ft.FontWeight.W_600, color=palette["text"]),
+                                    ft.Text(desc, size=10, color=palette["muted"]),
+                                ],
+                                spacing=1,
+                                expand=3,
+                            ),
+                            ft.Column(
+                                [
+                                    ft.Text(derived, size=13, weight=ft.FontWeight.W_600, color=palette["primary"]),
+                                    ft.Text(ipa, size=11, color=palette["muted"]),
+                                ],
+                                spacing=1,
+                                expand=3,
+                            ),
+                            ft.Row(btns, spacing=0),
+                        ],
+                        spacing=6,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                )
+            )
 
     def refresh(self):
         palette = self.get_palette()
@@ -259,7 +856,7 @@ class DictDialogController:
                     self.notify(f"词典保存失败：{exc}", is_error=True)
                     return
                 self.update_label()
-                self.refresh()
+                self._render_tabs()
                 self.on_dict_updated(f"已删除词条「{w}」并重新翻译")
                 self.page.update()
 
@@ -304,7 +901,7 @@ class DictDialogController:
         self.key_field.value = ""
         self.val_field.value = ""
         self.update_label()
-        self.refresh()
+        self._render_tabs()
         self.on_dict_updated(f"已保存词条「{key}」并重新翻译")
         self.page.update()
 
@@ -482,6 +1079,7 @@ class TtsDialogController:
         set_busy,
         notify,
         update_speak_tooltip,
+        is_saloye_active=None,
     ):
         self.page = page
         self.file_picker = file_picker
@@ -495,10 +1093,18 @@ class TtsDialogController:
         self.set_busy = set_busy
         self.notify = notify
         self.update_speak_tooltip = update_speak_tooltip
+        self.is_saloye_active = is_saloye_active or (lambda: False)
 
         palette = self.get_palette()
+        self.saloye_voice_dropdown = ft.Dropdown(
+            label="撒罗耶语声线（神经语音优先，断网自动离线）",
+            value=tts_settings.get("saloye_voice", "tr-TR-AhmetNeural"),
+            options=[ft.dropdown.Option(key=k, text=label) for k, label in SALOYE_NEURAL_VOICES],
+            dense=True,
+            on_select=self._on_saloye_voice_select,
+        )
         self.voice_dropdown = ft.Dropdown(
-            label="系统语音",
+            label="系统离线语音（阿米诺斯语 / 撒语离线兜底）",
             hint_text="自动选择中文语音",
             options=[],
             dense=True,
@@ -528,9 +1134,10 @@ class TtsDialogController:
                 spacing=8,
             ),
             content=ft.Container(
-                width=420,
+                width=440,
                 content=ft.Column(
                     [
+                        self.saloye_voice_dropdown,
                         self.voice_dropdown,
                         self.rate_label,
                         self.rate_slider,
@@ -556,6 +1163,12 @@ class TtsDialogController:
             disabled=not tts_enabled,
             on_click=self.open,
         )
+
+    def _on_saloye_voice_select(self, e):
+        self.tts_settings["saloye_voice"] = self.saloye_voice_dropdown.value or "tr-TR-AhmetNeural"
+        self.persist_settings()
+        self.update_speak_tooltip()
+        self.page.update()
 
     def _on_voice_select(self, e):
         self.tts_settings["voice_id"] = self.voice_dropdown.value or None
@@ -583,13 +1196,23 @@ class TtsDialogController:
         if not text:
             self.notify("没有可导出语音的内容")
             return
-        is_mp3 = self.audio_backend == "gtts"
-        ext = "mp3" if is_mp3 else "wav"
-        default_name = (
-            "aminoac_gtts.mp3"
-            if is_mp3
-            else ("aminoac_reversed.wav" if self.tts_settings["reverse"] else "aminoac_original.wav")
+        saloye_mode = bool(self.is_saloye_active())
+        saloye_voice = self.tts_settings.get("saloye_voice", "tr-TR-AhmetNeural")
+        use_neural_mp3 = (
+            saloye_mode
+            and EDGE_TTS_AVAILABLE
+            and saloye_voice != "offline_sapi"
         )
+        is_mp3 = use_neural_mp3 or self.audio_backend == "gtts"
+        ext = "mp3" if is_mp3 else "wav"
+        if saloye_mode:
+            default_name = "saloye_neural.mp3" if is_mp3 else "saloye_ipa.wav"
+        else:
+            default_name = (
+                "aminoac_gtts.mp3"
+                if is_mp3
+                else ("aminoac_reversed.wav" if self.tts_settings["reverse"] else "aminoac_original.wav")
+            )
         save_path = await self.file_picker.save_file(
             dialog_title=f"导出 {ext.upper()} 音频",
             file_name=default_name,
@@ -602,23 +1225,51 @@ class TtsDialogController:
 
         def _export():
             with self.audio_lock:
-                if self.audio_backend == "desktop":
-                    synthesize_audio(
-                        text,
+                if use_neural_mp3:
+                    adapted = saloye_to_neural_text(text, voice=saloye_voice)
+                    synthesize_edge_tts_mp3(
+                        adapted,
                         save_path,
-                        voice_id=self.tts_settings["voice_id"],
+                        voice=saloye_voice,
                         rate=self.tts_settings["rate"],
-                        reverse=self.tts_settings["reverse"],
                     )
+                    return
+                if self.audio_backend == "desktop":
+                    if saloye_mode:
+                        payload = (
+                            saloye_to_sapi_xml(text)
+                            if sys.platform == "win32"
+                            else saloye_to_speech_text(text)
+                        )
+                        synthesize_audio(
+                            payload,
+                            save_path,
+                            voice_id=self.tts_settings["voice_id"],
+                            rate=self.tts_settings["rate"],
+                            reverse=False,
+                            prefer_english=True,
+                        )
+                    else:
+                        synthesize_audio(
+                            text,
+                            save_path,
+                            voice_id=self.tts_settings["voice_id"],
+                            rate=self.tts_settings["rate"],
+                            reverse=self.tts_settings["reverse"],
+                        )
                 elif self.audio_backend == "android_tts":
                     synthesize_android_wav(
-                        text,
+                        saloye_to_speech_text(text) if saloye_mode else text,
                         save_path,
                         rate=self.tts_settings["rate"],
-                        reverse=self.tts_settings["reverse"],
+                        reverse=False if saloye_mode else self.tts_settings["reverse"],
                     )
                 elif self.audio_backend == "gtts":
-                    synthesize_gtts_mp3(text, save_path)
+                    synthesize_gtts_mp3(
+                        saloye_to_speech_text(text) if saloye_mode else text,
+                        save_path,
+                        lang="en" if saloye_mode else "zh-CN",
+                    )
 
         try:
             await asyncio.to_thread(_export)
@@ -666,6 +1317,7 @@ def show_breakdown_dialog(
     notify,
 ):
     palette = get_palette()
+    saloye_mode = is_saloye_style(style)
     rows = translate_breakdown(source_text, style, options=translation_options)
     list_view = ft.ListView(height=300, spacing=6, padding=0)
 
@@ -681,7 +1333,7 @@ def show_breakdown_dialog(
             return
         save_path = await file_picker.save_file(
             dialog_title="导出逐词对照表",
-            file_name="aminoac_breakdown.md",
+            file_name="saloye_breakdown.md" if saloye_mode else "aminoac_breakdown.md",
             file_type=ft.FilePickerFileType.CUSTOM,
             allowed_extensions=["md", "txt"],
         )
@@ -694,10 +1346,30 @@ def show_breakdown_dialog(
             notify(f"导出对照表失败：{exc}", is_error=True)
     for row in rows:
         src_tag = _SOURCE_BADGE_MAP.get(row["source"], row["source"])
+        pos_tag = row.get("pos_label", "") if saloye_mode else ""
 
         def _add(_, word=row["word"]):
             page.pop_dialog()
             on_add_to_dict(word)
+
+        badge_controls = [
+            ft.Container(
+                content=ft.Text(src_tag, size=11, color=palette["primary"]),
+                bgcolor=palette["primary_soft"],
+                border_radius=4,
+                padding=ft.Padding.symmetric(horizontal=6, vertical=2),
+            )
+        ]
+        if pos_tag:
+            badge_controls.append(
+                ft.Container(
+                    content=ft.Text(pos_tag, size=10, color=palette["muted"]),
+                    bgcolor=palette["surface"],
+                    border=ft.Border.all(1, palette["border"]),
+                    border_radius=4,
+                    padding=ft.Padding.symmetric(horizontal=5, vertical=2),
+                )
+            )
 
         list_view.controls.append(
             ft.Container(
@@ -710,12 +1382,7 @@ def show_breakdown_dialog(
                         ft.Text(row["word"], size=13, weight=ft.FontWeight.W_600, color=palette["text"], expand=2),
                         ft.Text(row["pinyin"], size=12, color=palette["muted"], expand=2),
                         ft.Text(row["result"], size=13, color=palette["primary"], expand=2),
-                        ft.Container(
-                            content=ft.Text(src_tag, size=11, color=palette["primary"]),
-                            bgcolor=palette["primary_soft"],
-                            border_radius=4,
-                            padding=ft.Padding.symmetric(horizontal=6, vertical=2),
-                        ),
+                        ft.Row(badge_controls, spacing=4),
                         ft.IconButton(
                             icon=ft.Icons.ADD_CIRCLE_OUTLINE,
                             icon_size=18,
@@ -741,13 +1408,13 @@ def show_breakdown_dialog(
                 spacing=8,
             ),
             content=ft.Container(
-                width=520,
+                width=580,
                 content=ft.Column(
                     [
                         ft.Row(
                             [
                                 ft.Text("分词", size=12, weight=ft.FontWeight.W_600, color=palette["muted"], expand=2),
-                                ft.Text("拼音", size=12, weight=ft.FontWeight.W_600, color=palette["muted"], expand=2),
+                                ft.Text("宽式 IPA" if saloye_mode else "拼音", size=12, weight=ft.FontWeight.W_600, color=palette["muted"], expand=2),
                                 ft.Text("结果", size=12, weight=ft.FontWeight.W_600, color=palette["muted"], expand=2),
                                 ft.Text("来源", size=12, weight=ft.FontWeight.W_600, color=palette["muted"]),
                                 ft.Container(width=32),
