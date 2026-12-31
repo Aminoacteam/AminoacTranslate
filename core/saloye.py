@@ -7,6 +7,8 @@
   前/圆唇/开口低元音起音三分法（y-/v-/h-）、三元音缩合与撇号 `'` 分音、…… → ...；
 - 自动生成宽式 IPA 拟音（[saloye_ipa.md §四]）。
 """
+import collections
+import functools
 import json
 import os
 import re
@@ -14,7 +16,9 @@ import sys
 import unicodedata
 
 import jieba
+import jieba.posseg as pseg
 from pypinyin import Style, pinyin
+from pypinyin.pinyin_dict import pinyin_dict
 
 # 来源标记说明（与 core/translate.py 和 ui/dialogs.py 对齐）
 SALOYE_SOURCE_LABELS = {
@@ -49,8 +53,9 @@ SALOYE_LEXICON: dict[str, tuple[str, str, str]] = {}
 # 词性查找表：中文词 -> pos 标记（n / v / adj / adv / pron / part / num / prop / phr）
 SALOYE_POS_LOOKUP: dict[str, str] = {}
 
-# 反向查找表：撒语词（小写） -> 首选中文 / 精确宽式 IPA
+# 反向查找表：撒语词（小写） -> 首选中文 / 全部候选 (中文, pos) / 精确宽式 IPA
 _SALOYE_INVERSE_LEXICON: dict[str, str] = {}
+_SALOYE_INVERSE_CANDIDATES: dict[str, list[tuple[str, str]]] = {}
 _SALOYE_IPA_LOOKUP: dict[str, str] = {}
 
 # 仅对长度 >= 2 的词条建立最长匹配预分词正则，避免把未收录的双字词（如“花椒”“大家”）强拆成单字
@@ -730,6 +735,24 @@ def _infer_token_pos(word: str) -> str:
     return ""
 
 
+@functools.lru_cache(maxsize=2048)
+def _is_oov_chinese_verb(word: str) -> bool:
+    """借助 jieba 词性标注判断未收录汉语词是否为动词（用于 V + 了 -> V zin 避免“了”误转 yel 撞“风”）。"""
+    if not word or not all("\u4e00" <= c <= "\u9fff" for c in word):
+        return False
+    pairs = list(pseg.cut(word))
+    if len(pairs) == 1 and pairs[0].flag.startswith("v"):
+        return True
+    return False
+
+
+def _is_verb_for_aspect_le(word: str) -> bool:
+    pos = _infer_token_pos(word)
+    if pos:
+        return pos == "v"
+    return _is_oov_chinese_verb(word)
+
+
 def translate_saloye_clause(
     words: list[str],
     custom_dict: dict = None,
@@ -812,15 +835,15 @@ def translate_saloye_clause(
         if (
             w in ("已", "已经")
             and i + 2 < n
-            and _infer_token_pos(clean_words[i + 1]) == "v"
+            and _is_verb_for_aspect_le(clean_words[i + 1])
             and clean_words[i + 2] == "了"
         ):
             units.append(f"{_tr(clean_words[i + 1])} zin")
             i += 3
             continue
 
-        # 5. 动词 + 了 -> V zin（如 来了 -> kel zin）
-        if i + 1 < n and _infer_token_pos(w) == "v" and clean_words[i + 1] == "了":
+        # 5. 动词 + 了 -> V zin（如 来了 -> kel zin、覆盖了 -> yiag'uf zin）
+        if i + 1 < n and _is_verb_for_aspect_le(w) and clean_words[i + 1] == "了":
             units.append(f"{_tr(w)} zin")
             i += 2
             continue
@@ -1163,6 +1186,37 @@ def derive_saloye_form(root: str, kind: str) -> str:
     raise ValueError(f"未知撒罗耶语派生类型: {kind}")
 
 
+# 撒语逆向还原默认优选通用词根（避免较长特指义压过核心单字词根，如 Baliq -> 城 避免“孤古城”）
+_SALOYE_INVERSE_PREFERRED_SHORT = {
+    "baliq", "daran", "tengri", "dar", "kemi", "pah", "qof", "ven", "kar", "bar",
+}
+
+
+def _pick_inverse_zh(
+    low: str,
+    candidates: list[tuple[str, str]] = None,
+    prefer_short: bool = False,
+    pos_filter: str = None,
+) -> str:
+    """从同一撒语词形的多个中文义项中选择最合适的译词。"""
+    cands = candidates if candidates is not None else _SALOYE_INVERSE_CANDIDATES.get(low, [])
+    if not cands:
+        return _SALOYE_INVERSE_LEXICON.get(low, "")
+    if pos_filter:
+        filtered = [c for c in cands if c[1] == pos_filter]
+        if filtered:
+            cands = filtered
+    if len(cands) == 1:
+        return cands[0][0]
+    # 月份优先保留带阿拉伯数字或标准中文首项（排除 01月 这类补零变体）
+    non_padded = [c for c in cands if not (c[0].startswith("0") and c[0].endswith("月"))]
+    if non_padded:
+        cands = non_padded
+    if prefer_short or low in _SALOYE_INVERSE_PREFERRED_SHORT or all(p == "prop" for _, p in cands):
+        return min(cands, key=lambda x: len(x[0]))[0]
+    return cands[0][0]
+
+
 def reload_saloye_lexicon(file_path: str = None) -> dict[str, tuple[str, str, str]]:
     """重新从 JSON 加载撒罗耶语词典并就地刷新索引、词性表与预分词正则。"""
     global _MULTI_CHAR_KEYS, _MULTI_CHAR_RE
@@ -1174,13 +1228,16 @@ def reload_saloye_lexicon(file_path: str = None) -> dict[str, tuple[str, str, st
     SALOYE_POS_LOOKUP.update(pos_map)
 
     _SALOYE_INVERSE_LEXICON.clear()
+    _SALOYE_INVERSE_CANDIDATES.clear()
     _SALOYE_IPA_LOOKUP.clear()
     for zh, (sl, _src, ipa) in SALOYE_LEXICON.items():
         low = sl.lower()
-        if low not in _SALOYE_INVERSE_LEXICON:
-            _SALOYE_INVERSE_LEXICON[low] = zh
+        pos = SALOYE_POS_LOOKUP.get(zh, "")
+        _SALOYE_INVERSE_CANDIDATES.setdefault(low, []).append((zh, pos))
         if low not in _SALOYE_IPA_LOOKUP and ipa:
             _SALOYE_IPA_LOOKUP[low] = ipa
+    for low, cands in _SALOYE_INVERSE_CANDIDATES.items():
+        _SALOYE_INVERSE_LEXICON[low] = _pick_inverse_zh(low, cands, prefer_short=False)
 
     _MULTI_CHAR_KEYS = sorted(
         [k for k in SALOYE_LEXICON.keys() if len(k) >= 2],
@@ -1623,12 +1680,150 @@ def _reverse_derived_saloye(low: str) -> tuple[str, str] | None:
         cands.append(low[:-1])
         for base in cands:
             if base in _SALOYE_INVERSE_LEXICON:
-                return _SALOYE_INVERSE_LEXICON[base], "n"
+                base_zh = _SALOYE_INVERSE_LEXICON[base]
+                if get_saloye_pos(base_zh) == "adj":
+                    return base_zh, "n"
     return None
 
 
+# --- 精确 414 合法普通话音节库与撒语第二通道逆向映射表 ---
+_UMLAUT_TO_V = str.maketrans(
+    {"ü": "v", "ǖ": "v", "ǘ": "v", "ǚ": "v", "ǜ": "v", "Ü": "v", "Ǖ": "v", "Ǘ": "v", "Ǚ": "v", "Ǜ": "v"}
+)
+# 针对正字法缩合产生的少量双义音节，按现代汉语常用度微调首选权重（如 lao > liao, dao > diao, luo > lou > lo）
+_MANDARIN_SYL_FREQ_BOOST = {
+    "lao": 80,
+    "dao": 50,
+    "bao": 40,
+    "mao": 40,
+    "nao": 40,
+    "pao": 30,
+    "tao": 30,
+    "huo": 50,
+    "luo": 80,
+    "you": 100,
+    "mo": 60,
+    "po": 40,
+    "fo": 40,
+    "ou": 40,
+}
+
+
+def _build_mandarin_syllable_tables():
+    counts: collections.Counter[str] = collections.Counter()
+    for cp, raw in pinyin_dict.items():
+        if 0x4E00 <= cp <= 0x9FFF:
+            for item in raw.split(","):
+                cleaned = item.strip().translate(_UMLAUT_TO_V)
+                nfd = unicodedata.normalize("NFD", cleaned)
+                syl = "".join(c for c in nfd if not unicodedata.combining(c)).lower()
+                if syl and syl.isalpha() and any(v in syl for v in "aeiouv"):
+                    counts[syl] += 1
+    weights = {syl: cnt + _MANDARIN_SYL_FREQ_BOOST.get(syl, 0) for syl, cnt in counts.items()}
+    init_inv: dict[str, list[str]] = collections.defaultdict(list)
+    mid_inv: dict[str, list[str]] = collections.defaultdict(list)
+    for syl in sorted(weights.keys(), key=lambda s: (-weights[s], s)):
+        init_inv[_transform_reversed_syllable(syl, is_word_initial=True)].append(syl)
+        mid_inv[_transform_reversed_syllable(syl, is_word_initial=False)].append(syl)
+    return frozenset(weights.keys()), weights, dict(init_inv), dict(mid_inv)
+
+
+_MANDARIN_SYLLABLES, _MANDARIN_SYL_WEIGHT, _SL_INIT_SYL_INV, _SL_MID_SYL_INV = (
+    _build_mandarin_syllable_tables()
+)
+_PURE_NUMERIC_RE = re.compile(r"^[0-9]+(?:[.,:/\-–—~][0-9]+)*$")
+
+
+def is_valid_mandarin_pinyin(text: str) -> bool:
+    """判断纯字母串是否能完整切分为合法普通话拼音音节序列（用于区分倒写拼音与英文专名）。"""
+    if not text:
+        return False
+    low = text.lower()
+    if not low.isalpha():
+        return False
+    n = len(low)
+    dp = [False] * (n + 1)
+    dp[0] = True
+    for i in range(n):
+        if not dp[i]:
+            continue
+        for j in range(i + 1, min(n, i + 6) + 1):
+            if low[i:j] in _MANDARIN_SYLLABLES:
+                dp[j] = True
+    return dp[n]
+
+
+def _dp_reverse_saloye_oov_syllables(token: str) -> tuple[list[str], int] | None:
+    """用精确 414 合法拼音音节逆映射表对撒罗耶语归正词做 DP 音节切分与还原。
+
+    返回 (正常语序的无调拼音音节列表, 撇号规则不一致次数)；若无法合法切分则返回 None（视为外源专名/借词）。
+    """
+    low = token.lower()
+    if not low or not all(ch.isalpha() or ch == "'" for ch in low):
+        return None
+    segs = [p for p in low.split("'") if p]
+    if not segs:
+        return None
+
+    all_py: list[str] = []
+    total_apos_mismatch = 0
+    for seg_idx, seg in enumerate(segs):
+        n = len(seg)
+        dp: list[tuple[tuple[int, int, int], list[tuple[str, str]]] | None] = [None] * (n + 1)
+        dp[0] = ((0, 0, 0), [])
+        for i in range(n):
+            if dp[i] is None:
+                continue
+            cur_pen, cur_list = dp[i]
+            table = _SL_INIT_SYL_INV if (seg_idx == 0 and i == 0) else _SL_MID_SYL_INV
+            for j in range(i + 1, min(n, i + 8) + 1):
+                piece = seg[i:j]
+                cands = table.get(piece)
+                if not cands:
+                    continue
+                best_py = cands[0]
+                apos_mismatch = 1 if (cur_list and _needs_apostrophe(cur_list[-1][0], piece)) else 0
+                new_pen = (
+                    cur_pen[0] + apos_mismatch,
+                    cur_pen[1] + 1,
+                    cur_pen[2] - _MANDARIN_SYL_WEIGHT.get(best_py, 0),
+                )
+                if dp[j] is None or new_pen < dp[j][0]:
+                    dp[j] = (new_pen, cur_list + [(piece, best_py)])
+        if dp[n] is None:
+            return None
+        total_apos_mismatch += dp[n][0][0]
+        all_py.extend(py for _, py in dp[n][1])
+
+    return list(reversed(all_py)), total_apos_mismatch
+
+
+def _dp_reverse_saloye_oov(token: str) -> tuple[str, int] | None:
+    """用精确 414 合法拼音音节逆映射表对撒罗耶语归正词做 DP 音节切分与还原，返回 (拼合拼音, 撇号不一致次数)。"""
+    parsed = _dp_reverse_saloye_oov_syllables(token)
+    if parsed is None:
+        return None
+    syls, total_apos_mismatch = parsed
+    return "".join(syls), total_apos_mismatch
+
+
+def _is_preserved_non_saloye_token(token: str) -> bool:
+    """判断是否为数字、时间、编号、文件扩展名或全大写缩写等不应反转的原子词块。"""
+    if not token:
+        return True
+    if _PURE_NUMERIC_RE.match(token) or _SALOYE_ATOMIC_RE.fullmatch(token):
+        return True
+    if len(token) >= 2 and token.isupper() and token.isalpha():
+        return True
+    if not any(ch.isalpha() for ch in token):
+        return True
+    return False
+
+
 def reverse_saloye_token(token: str, inverse_custom: dict = None) -> str:
-    """将单个撒罗耶语词逆向还原为中文词典原文、派生词中文或近似正常顺序拼音。"""
+    """将单个撒罗耶语词逆向还原为中文词典原文、派生词中文、精确拼音或原样保留外源专名/数字。"""
+    if _is_preserved_non_saloye_token(token):
+        return token
     low = token.lower()
     if inverse_custom and low in inverse_custom:
         return inverse_custom[low]
@@ -1638,55 +1833,178 @@ def reverse_saloye_token(token: str, inverse_custom: dict = None) -> str:
     if derived is not None:
         return derived[0]
 
-    # 规则推导逆向还原：逐音节还原起音、唇音同化与二合字母后倒序
-    parts = [p for p in low.split("'") if p]
-    if not parts:
-        return low
-    restored_syllables = []
-    for idx, part in enumerate(parts):
-        s = part
-        if idx == 0:
-            if s.startswith("yush"):
-                s = "iush" + s[4:]
-            elif s.startswith("yuc"):
-                s = "iuc" + s[3:]
-            elif s.startswith("yi") and len(s) >= 3:
-                s = s[1:]
-            elif s.startswith("ye") and len(s) >= 3:
-                s = s[1:]
-            elif s.startswith("voh"):
-                s = "ouh" + s[3:]
-            elif s.startswith("vol"):
-                s = "oul" + s[3:]
-            elif s.startswith("voy"):
-                s = "ouy" + s[3:]
-            elif s.startswith("vo") and len(s) >= 3:
-                s = "uo" + s[2:]
-            elif s.startswith("v") and len(s) >= 2 and s[1] in ("u", "o"):
-                s = s[1:]
-            elif s.startswith("h") and len(s) >= 2 and s[1] == "a":
-                s = s[1:]
-        if s.startswith("mau"):
-            s = "n" + s[1:]
-        s = (
-            s.replace("ng", "gn")
-            .replace("zh", "hz")
-            .replace("ch", "hc")
-            .replace("sh", "hs")
-        )
-        restored_syllables.append(s[::-1])
-    return "".join(reversed(restored_syllables))
+    parsed = _dp_reverse_saloye_oov(token)
+    if parsed is not None:
+        restored_py, apos_mismatch = parsed
+        # 首字母大写且存在 >=2 处撇号规则违背的多音节词大概率是外源专名（如未收录地名），保留原貌
+        if not (token[0].isupper() and apos_mismatch >= 2):
+            return restored_py
+
+    # 无法切分为合法普通话倒写音节的外源专名/英文借词（如 Kroran、Python、Visit）保留原貌
+    return token
+
+
+def _dedup_keep_order(items: list[str], limit: int = 5) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in items:
+        if item and item not in seen:
+            seen.add(item)
+            out.append(item)
+            if len(out) >= limit:
+                break
+    return out
+
+
+def get_saloye_inverse_info(
+    token: str,
+    inverse_custom: dict = None,
+    top_k: int = 5,
+    pinyin_to_hanzi: bool = True,
+) -> dict:
+    """获取单个撒罗耶语词逆向解析的详细信息（含来源层、词性、宽式 IPA/拼音与 Top-K 候选译词）。"""
+    if _PUNCT_ONLY_RE.match(token):
+        return {
+            "word": token,
+            "pinyin": "-",
+            "result": token,
+            "source": "punct",
+            "pos": "",
+            "pos_label": "",
+            "candidates": [token],
+            "syllables": None,
+        }
+
+    low = token.lower()
+    if inverse_custom and low in inverse_custom:
+        zh = inverse_custom[low]
+        pos = get_saloye_pos(zh)
+        return {
+            "word": token,
+            "pinyin": saloye_to_ipa(token),
+            "result": zh,
+            "source": "dict",
+            "pos": pos,
+            "pos_label": SALOYE_POS_LABELS.get(pos, ""),
+            "candidates": [zh],
+            "syllables": None,
+        }
+
+    if _is_preserved_non_saloye_token(token):
+        return {
+            "word": token,
+            "pinyin": "-",
+            "result": token,
+            "source": "ascii",
+            "pos": "",
+            "pos_label": "",
+            "candidates": [token],
+            "syllables": None,
+        }
+
+    if low in _SALOYE_INVERSE_LEXICON:
+        primary = _SALOYE_INVERSE_LEXICON[low]
+        raw_cands = [
+            zh
+            for zh, _ in _SALOYE_INVERSE_CANDIDATES.get(low, [(primary, "")])
+            if not (zh.startswith("0") and zh.endswith("月"))
+        ]
+        cands = _dedup_keep_order([primary] + raw_cands, limit=top_k)
+        lex_entry = SALOYE_LEXICON.get(primary)
+        src = lex_entry[1] if lex_entry else "sl_lex"
+        ipa = lex_entry[2] if lex_entry else saloye_to_ipa(token)
+        pos = get_saloye_pos(primary)
+        return {
+            "word": token,
+            "pinyin": ipa,
+            "result": primary,
+            "source": src,
+            "pos": pos,
+            "pos_label": SALOYE_POS_LABELS.get(pos, ""),
+            "candidates": cands,
+            "syllables": None,
+        }
+
+    derived = _reverse_derived_saloye(low)
+    if derived is not None:
+        zh, pos = derived
+        alt_derived = [zh]
+        if len(low) > 4 and low.endswith("lar") and low[:-3] in _SALOYE_INVERSE_CANDIDATES:
+            for base_zh, _ in _SALOYE_INVERSE_CANDIDATES[low[:-3]]:
+                alt_derived.append(f"{base_zh}们")
+        elif len(low) > 4 and low.endswith("'xan") and low[:-4] in _SALOYE_INVERSE_CANDIDATES:
+            for base_zh, _ in _SALOYE_INVERSE_CANDIDATES[low[:-4]]:
+                alt_derived.append(f"{base_zh}馆")
+        elif len(low) > 3 and low.endswith("pa") and low[:-2] in _SALOYE_INVERSE_CANDIDATES:
+            for base_zh, _ in _SALOYE_INVERSE_CANDIDATES[low[:-2]]:
+                alt_derived.append(f"{base_zh}者")
+        return {
+            "word": token,
+            "pinyin": saloye_to_ipa(token),
+            "result": zh,
+            "source": "sl_derived",
+            "pos": pos,
+            "pos_label": SALOYE_POS_LABELS.get(pos, ""),
+            "candidates": _dedup_keep_order(alt_derived, limit=top_k),
+            "syllables": None,
+        }
+
+    parsed = _dp_reverse_saloye_oov_syllables(token)
+    if parsed is not None and not (token[0].isupper() and parsed[1] >= 2):
+        syls = parsed[0]
+        py_str = "".join(syls)
+        ipa = saloye_to_ipa(token)
+        if pinyin_to_hanzi:
+            from .p2c import pinyin_to_hanzi_candidates
+
+            p2c_cands = pinyin_to_hanzi_candidates(py_str, explicit_syls=syls, top_k=top_k)
+            cands = _dedup_keep_order([w for w, _, _ in p2c_cands] + [py_str], limit=top_k)
+            return {
+                "word": token,
+                "pinyin": f"{ipa} · {py_str}",
+                "result": cands[0],
+                "source": "p2c",
+                "pos": "",
+                "pos_label": "",
+                "candidates": cands,
+                "syllables": syls,
+            }
+        return {
+            "word": token,
+            "pinyin": f"{ipa} · {py_str}",
+            "result": py_str,
+            "source": "sl_rule",
+            "pos": "",
+            "pos_label": "",
+            "candidates": [py_str],
+            "syllables": syls,
+        }
+
+    return {
+        "word": token,
+        "pinyin": saloye_to_ipa(token) if any(ch.isalpha() for ch in token) else "-",
+        "result": token,
+        "source": "ascii",
+        "pos": "prop" if token and token[0].isupper() else "",
+        "pos_label": SALOYE_POS_LABELS["prop"] if token and token[0].isupper() else "",
+        "candidates": [token],
+        "syllables": None,
+    }
 
 
 _SL_LOC_POST = {"steng", "vog", "nang", "berun", "pesh", "pas", "kanar"}
 _SL_CASE_POST = {"yiaz", "ngoc", "yizh", "la"}
-_SL_ASPECT_POST = {"zin", "xah", "da", "yiazngezh"}
+_SL_ASPECT_POST = {"zin", "xah", "yiazngezh"}
 _SL_NEG_WORDS = {"na", "ma"}
 _SL_ADV_WORDS = {"hargiz", "kyang", "har", "song"}
-_SL_TRANSITIVE_VERBS = {
-    "hach", "yich", "xur", "biti", "voqu", "dran", "ven", "kor", "bas",
-    "tesh", "kar", "qur", "xar", "hal", "min", "nyan", "zer", "goy", "bil", "tab", "tol",
+# 严格不及物动词黑名单：其余动词在 SOV/OV 句式中均可接受左侧宾语并翻转为汉语 VO
+_SL_INTRANSITIVE_VERBS = {
+    "vuch", "tush", "bab", "skeh", "shi", "kel", "yan", "qon", "yori", "shikast",
 }
+_COMP_MODIFIER_SL_SET = frozenset(sl.lower() for sl, _ in _COMP_MODIFIERS.values())
+_COMP_NOUN_SL_SET = frozenset(sl.lower() for sl, _ in _COMP_NOUNS.values())
+_GEO_HEAD_SL_SET = frozenset({"zong", "baliq", "duvar", "tagh", "kol", "manar", "bagh", "darya", "chu"})
+_ANIMATE_NOUN_SL_SET = frozenset({"kishi", "ner", "bilga", "qonuq", "shah", "vustad"})
 
 
 def restore_saloye_clause(
@@ -1694,18 +2012,34 @@ def restore_saloye_clause(
     inverse_custom: dict = None,
     reverse_word_order: bool = True,
     bracket_swapper=None,
+    pinyin_to_hanzi: bool = False,
 ) -> list[str]:
     """将撒罗耶语分句按词性与语法结构还原为自然语序的中文（同时兼容 OVS 与诗体 SOV）。"""
     if not tokens:
         return []
 
-    def _classify(tok: str) -> tuple[str, str, str]:
+    # 记录 OOV 撒语词经精确 DP 切分出的普通话音节列表（供后续 P2C 无边界歧义解码）
+    oov_syls_map: dict[str, list[str]] = {}
+    oov_pred_map: dict[str, tuple[str, str, list[str] | None]] = {}
+
+    # Step 0: 词项分类（带上下文跨词性消歧与外源专名/数字保护）
+    # 四元组：(zh, role, low, flags)
+    raw_items: list[tuple[str, str, str, frozenset[str]]] = []
+    for tok in tokens:
         if _PUNCT_ONLY_RE.match(tok):
-            return tok, "punct", tok
+            raw_items.append((tok, "punct", tok, frozenset()))
+            continue
         low = tok.lower()
         if inverse_custom and low in inverse_custom:
             zh = inverse_custom[low]
-            return zh, get_saloye_pos(zh) or "n", low
+            pos = get_saloye_pos(zh) or "n"
+            flags = frozenset({"prop"}) if pos == "prop" else frozenset()
+            raw_items.append((zh, pos if pos in ("pron", "v", "adj", "num") else "n", low, flags))
+            continue
+        if _is_preserved_non_saloye_token(tok):
+            role = "num" if _PURE_NUMERIC_RE.match(tok) else "n"
+            raw_items.append((tok, role, low, frozenset({"atomic"})))
+            continue
         if low in _SALOYE_INVERSE_LEXICON:
             zh = _SALOYE_INVERSE_LEXICON[low]
             pos = get_saloye_pos(zh) or "n"
@@ -1713,118 +2047,261 @@ def restore_saloye_clause(
             derived = _reverse_derived_saloye(low)
             if derived is not None:
                 zh, pos = derived
+                dflags = {"derived"}
+                if low.endswith("pa") or (
+                    low.endswith("lar") and low[:-3] in _ANIMATE_NOUN_SL_SET
+                ):
+                    dflags.add("animate")
+                raw_items.append((zh, "adj" if pos == "adj" else "n", low, frozenset(dflags)))
+                continue
+            parsed = _dp_reverse_saloye_oov_syllables(tok)
+            if parsed is not None and not (tok[0].isupper() and parsed[1] >= 2):
+                syls = parsed[0]
+                restored = "".join(syls)
+                oov_syls_map[low] = syls
+                raw_items.append((restored, "other", low, frozenset({"oov"})))
+            elif tok[0].isupper():
+                raw_items.append((tok, "n", low, frozenset({"prop", "foreign"})))
             else:
-                return reverse_saloye_token(tok, inverse_custom), "other", low
+                raw_items.append((tok, "other", low, frozenset({"foreign"})))
+            continue
 
         if low == "hagar":
-            return zh, "conj", low
-        if low == "zi":
-            return zh, "zi", low
-        if low == "eh":
-            return zh, "eh", low
-        if low == "kar":
-            return zh, "kar", low
-        if low in _SL_LOC_POST:
-            return zh, "loc_post", low
-        if low in _SL_CASE_POST:
-            return zh, "case_post", low
-        if low in _SL_ASPECT_POST:
-            return zh, "aspect", low
-        if low in _SL_NEG_WORDS:
-            return zh, "neg", low
-        if low in _SL_ADV_WORDS:
-            return zh, "adv", low
-        if pos == "pron":
-            return zh, "pron", low
-        if pos == "v":
-            return zh, "v", low
-        if pos == "adj":
-            return zh, "adj", low
-        if pos in ("n", "prop", "phr", "num"):
-            return zh, "n", low
-        return zh, "other", low
+            raw_items.append((zh, "conj", low, frozenset()))
+        elif low == "zi":
+            raw_items.append((zh, "zi", low, frozenset()))
+        elif low in ("eh", "ouh"):
+            raw_items.append((zh, "coord", low, frozenset()))
+        elif low == "kar":
+            raw_items.append((zh, "kar", low, frozenset()))
+        elif low == "da":
+            raw_items.append((zh, "clause_conj", low, frozenset()))
+        elif low in _SL_LOC_POST:
+            raw_items.append((zh, "loc_post", low, frozenset()))
+        elif low in _SL_CASE_POST:
+            raw_items.append((zh, "case_post", low, frozenset()))
+        elif low in _SL_ASPECT_POST:
+            raw_items.append((zh, "aspect", low, frozenset()))
+        elif low in _SL_NEG_WORDS:
+            raw_items.append((zh, "neg", low, frozenset()))
+        elif low in _SL_ADV_WORDS:
+            raw_items.append((zh, "adv", low, frozenset()))
+        elif pos == "pron":
+            raw_items.append((zh, "pron", low, frozenset({"animate"})))
+        elif pos == "v":
+            raw_items.append((zh, "v", low, frozenset()))
+        elif pos == "adj":
+            raw_items.append((zh, "adj", low, frozenset()))
+        elif pos == "num":
+            raw_items.append((zh, "num", low, frozenset()))
+        elif pos in ("n", "prop", "phr"):
+            nflags = set()
+            if pos == "prop":
+                nflags.add("prop")
+            if pos == "phr":
+                nflags.add("phr")
+            if low in _ANIMATE_NOUN_SL_SET:
+                nflags.add("animate")
+            if " " in low:
+                nflags.add("multi")
+            raw_items.append((zh, "n", low, frozenset(nflags)))
+        else:
+            raw_items.append((zh, "other", low, frozenset()))
 
-    items = [_classify(t) for t in tokens]
+    # 上下文跨词性消歧（如 bar: 有[v] vs 全部[num]）
+    items: list[tuple[str, str, str, frozenset[str]]] = []
+    has_other_verb = any(r in ("v", "kar") and lw != "bar" for _, r, lw, _ in raw_items)
+    for idx, (zh, role, low, flags) in enumerate(raw_items):
+        if low == "bar":
+            prev_is_noun = idx > 0 and raw_items[idx - 1][1] in ("n", "pron")
+            prev_is_mod = idx > 0 and raw_items[idx - 1][1] in ("neg", "adv")
+            next_is_aspect = idx + 1 < len(raw_items) and raw_items[idx + 1][1] in ("aspect", "clause_conj")
+            if has_other_verb and prev_is_noun and not prev_is_mod and not next_is_aspect and idx < len(raw_items) - 1:
+                items.append(("全部", "num", low, flags))
+            else:
+                items.append(("有", "v", low, flags))
+        else:
+            items.append((zh, role, low, flags))
 
-    # Step 1: 先归并 Adj + kar (使动动词) 与 Adj + La (副词)
-    step1: list[tuple[str, str, str]] = []
+    def _short_form(zh: str, low: str, flags: frozenset[str]) -> str:
+        if "compound" in flags or "derived" in flags or "multi" in flags or "atomic" in flags or "foreign" in flags:
+            return zh
+        short = _pick_inverse_zh(low, prefer_short=True)
+        return short or zh
+
+    # Step 1: 归并 Adj + kar (使动动词)、Adj + La (副词) 与相邻数词（如 Ni Hazar -> 二千）
+    step1: list[tuple[str, str, str, frozenset[str]]] = []
     i = 0
     while i < len(items):
-        zh, role, low = items[i]
+        zh, role, low, flags = items[i]
         if role == "adj" and i + 1 < len(items) and items[i + 1][1] == "kar":
-            step1.append((f"使{zh}", "v", "kar"))
+            adj_s = _short_form(zh, low, flags)
+            step1.append((f"使{adj_s}", "v", "kar", frozenset()))
             i += 2
             continue
         if role == "adj" and i + 1 < len(items) and items[i + 1][2] == "la":
-            step1.append((f"{zh}地", "adv", f"{low}_la"))
+            step1.append((f"{zh}地", "adv", f"{low}_la", frozenset()))
             i += 2
             continue
-        step1.append((zh, role, low))
+        if role == "num" and i + 1 < len(items) and items[i + 1][1] == "num":
+            step1.append((f"{zh}{items[i + 1][0]}", "num", f"{low} {items[i + 1][2]}", frozenset({"compound"})))
+            i += 2
+            continue
+        step1.append((zh, role, low, flags))
         i += 1
 
-    # Step 2: 归并中心语前置名词短语（Head + zi + Mod / Head + Adj / Head + Prop）
-    step2: list[tuple[str, str, str]] = []
+    # Step 2a: 归并中心语前置名词短语（Head + Mod 链，兼容 adj / prop / num / 词根定语名词）
+    # 先支持三词链 Head(地理/建筑) + Head2(n) + Mod(adj/mod_root)，如 Zong Duvar Qash -> 玉门关
+    step2_pre: list[tuple[str, str, str, frozenset[str]]] = []
     i = 0
     while i < len(step1):
-        zh, role, low = step1[i]
-        # Head + zi + Mod -> Mod之Head
+        zh, role, low, flags = step1[i]
         if (
             role == "n"
+            and low in _GEO_HEAD_SL_SET
+            and "compound" not in flags
             and i + 2 < len(step1)
-            and step1[i + 1][1] == "zi"
-            and step1[i + 2][1] in ("n", "adj", "pron")
-        ):
-            step2.append((f"{step1[i + 2][0]}之{zh}", "n", low))
-            i += 3
-            continue
-        # Head(n) + Mod(adj/prop/num) -> ModHead（如 Baliq Shuyeh -> 术伊古城, Shah Saloyig -> 撒罗耶的王）
-        if (
-            role == "n"
-            and i + 1 < len(step1)
-            and step1[i + 1][1] in ("adj", "n")
+            and step1[i + 1][1] == "n"
+            and step1[i + 1][2] in _COMP_NOUN_SL_SET
+            and "compound" not in step1[i + 1][3]
             and (
-                step1[i + 1][1] == "adj"
-                or get_saloye_pos(step1[i + 1][0]) in ("prop", "num")
+                step1[i + 2][1] == "adj"
+                or (step1[i + 2][1] == "n" and step1[i + 2][2] in _COMP_MODIFIER_SL_SET)
             )
         ):
-            mod_zh = step1[i + 1][0]
-            step2.append((f"{mod_zh}{zh}", "n", low))
-            i += 2
+            h1 = _short_form(zh, low, flags)
+            h2 = _short_form(step1[i + 1][0], step1[i + 1][2], step1[i + 1][3])
+            m = _short_form(step1[i + 2][0], step1[i + 2][2], step1[i + 2][3])
+            step2_pre.append((f"{m}{h2}{h1}", "n", low, frozenset({"compound", "has_adj"})))
+            i += 3
             continue
-        step2.append((zh, role, low))
+        step2_pre.append((zh, role, low, flags))
         i += 1
 
+    step2a: list[tuple[str, str, str, frozenset[str]]] = []
+    i = 0
+    while i < len(step2_pre):
+        zh, role, low, flags = step2_pre[i]
+        if role == "n" and "phr" not in flags:
+            cur_zh = zh
+            cur_low = low
+            cur_flags = set(flags)
+            j = i + 1
+            while j < len(step2_pre):
+                m_zh, m_role, m_low, m_flags = step2_pre[j]
+                can_merge = False
+                is_adj_like = False
+                if m_role == "adj" and "has_adj" not in cur_flags:
+                    can_merge = True
+                    is_adj_like = True
+                elif m_role == "num" and "has_num" not in cur_flags and "derived" not in cur_flags:
+                    can_merge = True
+                    cur_flags.add("has_num")
+                elif (
+                    m_role == "n"
+                    and "prop" in m_flags
+                    and "prop" not in cur_flags
+                    and "foreign" not in m_flags
+                    and "has_prop" not in cur_flags
+                ):
+                    can_merge = True
+                    cur_flags.add("has_prop")
+                elif (
+                    m_role == "n"
+                    and cur_low in _COMP_NOUN_SL_SET
+                    and m_low in _COMP_MODIFIER_SL_SET
+                    and "compound" not in cur_flags
+                    and "derived" not in cur_flags
+                    and "animate" not in cur_flags
+                    and "multi" not in cur_flags
+                    and "multi" not in m_flags
+                    and "derived" not in m_flags
+                    and m_low != cur_low
+                ):
+                    # 避免把 SOV 里的“主语 + 宾语(紧接动词)”误合并（如 Bulut Qara Baliq Bas 已靠 compound 拦截）
+                    can_merge = True
+                if not can_merge:
+                    break
+                head_text = _short_form(cur_zh, cur_low, frozenset(cur_flags))
+                mod_text = (
+                    m_zh
+                    if (m_role == "num" or "prop" in m_flags or "derived" in m_flags)
+                    else _short_form(m_zh, m_low, m_flags)
+                )
+                cur_zh = f"{mod_text}{head_text}"
+                cur_flags.add("compound")
+                if is_adj_like:
+                    cur_flags.add("has_adj")
+                j += 1
+            step2a.append((cur_zh, "n", cur_low, frozenset(cur_flags)))
+            i = j
+            continue
+        step2a.append((zh, role, low, flags))
+        i += 1
+
+    # Step 2b: 迭代归并属格 NP1 + zi + NP2 (含 NP2 为并列短语 NP2a eh NP2b) -> NP2之NP1
+    step2 = list(step2a)
+    changed = True
+    while changed:
+        changed = False
+        nxt: list[tuple[str, str, str, frozenset[str]]] = []
+        i = 0
+        while i < len(step2):
+            zh, role, low, flags = step2[i]
+            if (
+                role == "n"
+                and i + 2 < len(step2)
+                and step2[i + 1][1] == "zi"
+                and step2[i + 2][1] in ("n", "adj", "pron")
+            ):
+                # 若 zi 右侧紧接并列结构 NP2a eh/ouh NP2b（如 Shahr zi Tagh eh Hav），一并吸纳
+                if (
+                    i + 4 < len(step2)
+                    and step2[i + 3][1] == "coord"
+                    and step2[i + 4][1] in ("n", "adj", "pron")
+                ):
+                    mod_zh = f"{step2[i + 2][0]}{step2[i + 3][0]}{step2[i + 4][0]}"
+                    nxt.append((f"{mod_zh}之{zh}", "n", low, frozenset({"compound"})))
+                    i += 5
+                else:
+                    nxt.append((f"{step2[i + 2][0]}之{zh}", "n", low, frozenset({"compound"})))
+                    i += 3
+                changed = True
+                continue
+            nxt.append((zh, role, low, flags))
+            i += 1
+        step2 = nxt
+
     # Step 3: 归并后置词短语（NP + loc_post + case_post / NP + case_post / NP + loc_post）
-    step3: list[tuple[str, str, str]] = []
+    step3: list[tuple[str, str, str, frozenset[str]]] = []
     i = 0
     while i < len(step2):
-        zh, role, low = step2[i]
+        zh, role, low, flags = step2[i]
         if (
             role in ("n", "pron")
             and i + 2 < len(step2)
             and step2[i + 1][1] == "loc_post"
             and step2[i + 2][1] == "case_post"
         ):
-            step3.append((f"{step2[i + 2][0]}{zh}{step2[i + 1][0]}", "pp", low))
+            step3.append((f"{step2[i + 2][0]}{zh}{step2[i + 1][0]}", "pp", low, frozenset()))
             i += 3
             continue
         if role in ("n", "pron") and i + 1 < len(step2) and step2[i + 1][1] == "case_post":
-            step3.append((f"{step2[i + 1][0]}{zh}", "pp", low))
+            step3.append((f"{step2[i + 1][0]}{zh}", "pp", low, frozenset()))
             i += 2
             continue
         if role in ("n", "pron") and i + 1 < len(step2) and step2[i + 1][1] == "loc_post":
-            step3.append((f"{zh}{step2[i + 1][0]}", "pp", low))
+            step3.append((f"{zh}{step2[i + 1][0]}", "pp", low, frozenset()))
             i += 2
             continue
-        step3.append((zh, role, low))
+        step3.append((zh, role, low, flags))
         i += 1
 
-    # Step 4: 归并谓语块 [adv] + [neg] + v + [aspect]
-    units: list[tuple[str, str, str]] = []
+    # Step 4: 归并谓语块 [adv] + [neg] + v + [aspect]（da 独立作句末分句连词，不混入体貌前缀）
+    units: list[tuple[str, str, str, frozenset[str]]] = []
     i = 0
     while i < len(step3):
-        zh, role, low = step3[i]
-        # 检查从 i 开始是否构成谓语块
+        zh, role, low, flags = step3[i]
         j = i
         advs = []
         negs = []
@@ -1834,46 +2311,127 @@ def restore_saloye_clause(
         while j < len(step3) and step3[j][1] == "neg":
             negs.append(step3[j][0])
             j += 1
-        if j < len(step3) and step3[j][1] in ("v", "kar"):
-            v_zh, _, v_low = step3[j]
+        if j < len(step3) and (
+            step3[j][1] in ("v", "kar")
+            or (
+                step3[j][1] == "other"
+                and j + 1 < len(step3)
+                and step3[j + 1][1] == "aspect"
+            )
+        ):
+            v_zh, v_role, v_low, v_flags = step3[j]
             j += 1
             aspects = []
             while j < len(step3) and step3[j][1] == "aspect":
                 aspects.append(step3[j][0])
                 j += 1
-            # 汉语自然顺序：副词 + 体貌(已/将/便) + 否定 + 动词
             prefix = "".join(advs) + "".join(aspects) + "".join(negs)
             pred_text = f"{prefix}{v_zh}"
-            units.append((pred_text, "pred", v_low))
+            if "oov" in v_flags:
+                oov_pred_map[pred_text] = (prefix, v_zh, oov_syls_map.get(v_low))
+            units.append((pred_text, "pred", v_low, v_flags))
             i = j
             continue
-        units.append((zh, role, low))
+        units.append((zh, role, low, flags))
         i += 1
 
-    if not reverse_word_order or len(units) <= 1:
-        return [u[0] for u in units]
+    def _finalize_units(final_units: list[tuple[str, str, str, frozenset[str]]], swap_punct: bool = False) -> list[str]:
+        if not pinyin_to_hanzi:
+            out_plain = []
+            for text_u, role_u, _, _ in final_units:
+                if swap_punct and role_u == "punct" and bracket_swapper is not None:
+                    out_plain.append(bracket_swapper(text_u))
+                else:
+                    out_plain.append(text_u)
+            return out_plain
 
-    # Step 5: 判断句式为 SOV 还是 OVS
-    # 若句首是连词(若) 或 句尾是谓语(SOV/OV 句式)，保持主语/状语在前，仅对及物宾动翻转为 VO
-    is_sov = units[0][1] == "conj" or units[-1][1] == "pred"
+        from .p2c import decode_clause_with_anchors
+
+        _ROLE_POS_HINT = {
+            "pron": "r",
+            "pred": "v",
+            "v": "v",
+            "adj": "a",
+            "adv": "d",
+            "neg": "d",
+            "num": "m",
+            "zi": "u",
+            "coord": "c",
+            "pp": "p",
+            "n": "n",
+        }
+        p2c_items: list[dict] = []
+        for text_u, role_u, low_u, flags_u in final_units:
+            if role_u == "punct":
+                p_txt = bracket_swapper(text_u) if (swap_punct and bracket_swapper is not None) else text_u
+                p2c_items.append({"text": p_txt, "kind": "literal"})
+            elif "atomic" in flags_u or "foreign" in flags_u:
+                p2c_items.append({"text": text_u, "kind": "literal"})
+            elif text_u in oov_pred_map:
+                pref, stem_py, syls = oov_pred_map[text_u]
+                p2c_items.append(
+                    {
+                        "text": stem_py,
+                        "kind": "prefixed_pinyin",
+                        "prefix": pref,
+                        "syllables": syls,
+                        "pos_hint": "v",
+                    }
+                )
+            elif "oov" in flags_u:
+                p2c_items.append(
+                    {
+                        "text": text_u,
+                        "kind": "pinyin",
+                        "syllables": oov_syls_map.get(low_u),
+                    }
+                )
+            elif _HANZI_RE.search(text_u):
+                p2c_items.append(
+                    {
+                        "text": text_u,
+                        "kind": "anchor",
+                        "pos_hint": _ROLE_POS_HINT.get(role_u, ""),
+                    }
+                )
+            else:
+                p2c_items.append({"text": text_u, "kind": "literal"})
+        return decode_clause_with_anchors(p2c_items)
+
+    if not reverse_word_order or len(units) <= 1:
+        return _finalize_units(units, swap_punct=False)
+
+    # Step 5: 判断句式为 SOV 还是 OVS（剥离句末分句连词 da 后判断）
+    trailing_conjs: list[tuple[str, str, str, frozenset[str]]] = []
+    core_units = list(units)
+    while core_units and core_units[-1][1] == "clause_conj":
+        trailing_conjs.insert(0, core_units.pop())
+
+    if not core_units:
+        return _finalize_units(units, swap_punct=False)
+
+    has_pred = any(u[1] == "pred" for u in core_units)
+    # 1. 句首为条件连词(若)、句尾为谓语(SOV/OV)、或无谓语且状语前置主语不在末位(如 Qum Sarigh yiaz Jang Bak)
+    is_sov = (
+        core_units[0][1] == "conj"
+        or core_units[-1][1] == "pred"
+        or (not has_pred and core_units[0][1] == "pp" and core_units[-1][1] != "pron")
+    )
     if is_sov:
-        if units[-1][1] == "pred" and len(units) >= 2:
-            pred_text, _, pred_low = units[-1]
-            prev_text, prev_role, _ = units[-2]
-            if prev_role == "n" and pred_low in _SL_TRANSITIVE_VERBS:
-                reordered = units[:-2] + [units[-1], units[-2]]
-                return [u[0] for u in reordered]
-        return [u[0] for u in units]
+        if core_units[-1][1] == "pred" and len(core_units) >= 2:
+            pred_text, _, pred_low, _ = core_units[-1]
+            prev_text, prev_role, _, prev_flags = core_units[-2]
+            is_transitive = pred_low not in _SL_INTRANSITIVE_VERBS
+            # 及物谓语前为非施事/非代词名词（或虽有施事主语更靠前，紧邻宾语为普通名词）时翻转为汉语 VO
+            if prev_role in ("n", "other") and is_transitive:
+                if "animate" not in prev_flags or len(core_units) >= 3:
+                    reordered = core_units[:-2] + [core_units[-1], core_units[-2]] + trailing_conjs
+                    return _finalize_units(reordered, swap_punct=False)
+        return _finalize_units(core_units + trailing_conjs, swap_punct=False)
 
     # 标准 OVS：倒序各短语块，同时翻转成对括号
-    rev_units = list(reversed(units))
-    out = []
-    for text_u, role_u, _ in rev_units:
-        if role_u == "punct" and bracket_swapper is not None:
-            out.append(bracket_swapper(text_u))
-        else:
-            out.append(text_u)
-    return out
+    rev_units = list(reversed(core_units)) + trailing_conjs
+    return _finalize_units(rev_units, swap_punct=True)
 
 
 # AM -> SL 常见专名与既定词直映表（供阿米诺斯语直接转撒罗耶语使用）

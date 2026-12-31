@@ -12,7 +12,11 @@ from .saloye import (
     SALOYE_LEXICON,
     SALOYE_POS_LABELS,
     SALOYE_SOURCE_LABELS,
+    _PURE_NUMERIC_RE,
+    _SALOYE_ATOMIC_RE,
+    get_saloye_inverse_info,
     get_saloye_pos,
+    is_valid_mandarin_pinyin,
     restore_saloye_clause,
     reverse_saloye_token,
     saloye_to_ipa,
@@ -185,6 +189,7 @@ DEFAULT_TRANSLATION_OPTIONS = {
     "auto_capitalize": True,
     "trim_punct_space": False,
     "normalize_ascii_punct": False,
+    "pinyin_to_hanzi": True,
 }
 
 _PUNCT_ONLY_RE = re.compile(r"^[\s，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·\-]+$")
@@ -477,7 +482,7 @@ def translate_with_punctuation(
             sentence_text = " ".join(c for c in clause_out if c).strip()
             delimiter = delimiter.replace("……", "...").translate(_CN_TO_ASCII_PUNCT)
         else:
-            words = [w for w in jieba.cut(content) if w != ""]
+            words = _tokenize_with_custom_dict(content, active_dict)
             ordered_words = words[::-1] if opts["reverse_word_order"] else words
             tokens = [
                 _swap_paired_brackets(
@@ -530,42 +535,152 @@ def detect_and_translate(
 
 
 _REVERSE_TOKEN_RE = re.compile(
-    r"[，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·]+|[^\s，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·]+"
+    _SALOYE_ATOMIC_RE.pattern
+    + r"|\.\.\.|[，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·]+|[^\s，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"'‘’—…·]+"
 )
 _SALOYE_REVERSE_TOKEN_RE = re.compile(
-    r"\.\.\.|[A-Za-z][A-Za-z']*|[0-9]+(?:\.[0-9]+)?|[，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"‘’—…·]+|[^\s，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"‘’—…·]+"
+    _SALOYE_ATOMIC_RE.pattern
+    + r"|\.\.\.|[A-Za-z][A-Za-z']*|[0-9]+(?:\.[0-9]+)?|[，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"‘’—…·]+|[^\s，,。\.！!？?；;：:、（）()\[\]【】{}《》〈〉「」『』“”\"‘’—…·]+"
 )
-_SALOYE_MULTI_WORDS = sorted(
-    {sl for sl, _, _ in SALOYE_LEXICON.values() if " " in sl},
-    key=len,
-    reverse=True,
-)
-_SALOYE_MULTI_RE = (
-    re.compile(
-        "|".join(re.escape(w) for w in _SALOYE_MULTI_WORDS),
+
+# 按文件 mtime 缓存内置阿米诺斯核心词典（dicts/aminoac.json），UI 增删后自动热生效
+_AMINOAC_CORE_CACHE = {"path": None, "mtime": None, "data": {}}
+_SPECIAL_MULTI_CACHE = {"key": None, "regex": None}
+
+
+def _get_bundled_aminoac_dict() -> dict:
+    """读取内置阿米诺斯核心词典 dicts/aminoac.json（带 mtime 自动热更新缓存）。"""
+    candidates = [os.path.join(PROJECT_ROOT, "dicts", "aminoac.json")]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(os.path.join(meipass, "dicts", "aminoac.json"))
+    if getattr(sys, "frozen", False):
+        candidates.append(os.path.join(os.path.dirname(sys.executable), "dicts", "aminoac.json"))
+    path = next((p for p in candidates if os.path.exists(p)), None)
+    if not path:
+        return {}
+    try:
+        mtime = os.path.getmtime(path)
+        if _AMINOAC_CORE_CACHE["path"] == path and _AMINOAC_CORE_CACHE["mtime"] == mtime:
+            return _AMINOAC_CORE_CACHE["data"]
+        with open(path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        cleaned = (
+            {str(k).strip(): str(v).strip() for k, v in raw.items() if str(k).strip() and str(v).strip()}
+            if isinstance(raw, dict)
+            else {}
+        )
+        _AMINOAC_CORE_CACHE.update({"path": path, "mtime": mtime, "data": cleaned})
+        return cleaned
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _build_inverse_dict(source_dict: dict, base_dict: dict = None) -> dict:
+    """构建 {外文小写: 中文} 逆向映射：同译文多词条优先保留更短的规范核心名，且自定义词典优先级最高。"""
+    inv: dict[str, str] = {}
+    if base_dict:
+        grouped: dict[str, list[str]] = {}
+        for key, val in base_dict.items():
+            low = str(val).strip().lower()
+            k_str = str(key).strip()
+            if low and k_str:
+                grouped.setdefault(low, []).append(k_str)
+        for low, keys in grouped.items():
+            inv[low] = min(keys, key=len)
+    if source_dict:
+        grouped_custom: dict[str, list[str]] = {}
+        for key, val in source_dict.items():
+            low = str(val).strip().lower()
+            k_str = str(key).strip()
+            if low and k_str:
+                grouped_custom.setdefault(low, []).append(k_str)
+        for low, keys in grouped_custom.items():
+            inv[low] = min(keys, key=len)
+    return inv
+
+
+def _compile_special_token_regex(terms) -> re.Pattern | None:
+    """为含空格/连字符/点号/撇号的多词或特殊专名词条编译边界安全的最长匹配正则。"""
+    specials = sorted(
+        {t for t in terms if isinstance(t, str) and any(ch in t for ch in (" ", "-", ".", "'"))},
+        key=len,
+        reverse=True,
+    )
+    if not specials:
+        return None
+    cache_key = tuple(specials)
+    if _SPECIAL_MULTI_CACHE["key"] == cache_key:
+        return _SPECIAL_MULTI_CACHE["regex"]
+    pattern = re.compile(
+        "(?<![A-Za-z0-9'])(" + "|".join(re.escape(w) for w in specials) + ")(?![A-Za-z0-9'])",
         flags=re.IGNORECASE,
     )
-    if _SALOYE_MULTI_WORDS
-    else None
-)
+    _SPECIAL_MULTI_CACHE["key"] = cache_key
+    _SPECIAL_MULTI_CACHE["regex"] = pattern
+    return pattern
 
 
-def _tokenize_saloye_reverse(content: str) -> list[str]:
+def _tokenize_with_special_terms(content: str, fallback_re: re.Pattern, special_terms) -> list[str]:
     if not content:
         return []
-    if _SALOYE_MULTI_RE is None:
-        return _SALOYE_REVERSE_TOKEN_RE.findall(content)
+    multi_re = _compile_special_token_regex(special_terms)
+    if multi_re is None:
+        return fallback_re.findall(content)
     tokens = []
     pos = 0
-    for m in _SALOYE_MULTI_RE.finditer(content):
+    for m in multi_re.finditer(content):
         s, e = m.span()
         if s > pos:
-            tokens.extend(_SALOYE_REVERSE_TOKEN_RE.findall(content[pos:s]))
+            tokens.extend(fallback_re.findall(content[pos:s]))
         tokens.append(m.group(0))
         pos = e
     if pos < len(content):
-        tokens.extend(_SALOYE_REVERSE_TOKEN_RE.findall(content[pos:]))
+        tokens.extend(fallback_re.findall(content[pos:]))
     return tokens
+
+
+def _tokenize_saloye_reverse(content: str, inverse_custom: dict = None) -> list[str]:
+    specials = [sl for sl, _, _ in SALOYE_LEXICON.values() if any(ch in sl for ch in (" ", "-", "."))]
+    if inverse_custom:
+        specials.extend(k for k in inverse_custom.keys() if any(ch in k for ch in (" ", "-", ".", "'")))
+    return _tokenize_with_special_terms(content, _SALOYE_REVERSE_TOKEN_RE, specials)
+
+
+def _reverse_unicode_graphemes(text: str) -> str:
+    """按 NFC 规范化并保持基字符与组合音标绑定后再反转，防止 NFD 声调错位。"""
+    nfc = unicodedata.normalize("NFC", text)
+    clusters: list[str] = []
+    for ch in nfc:
+        if clusters and unicodedata.combining(ch):
+            clusters[-1] += ch
+        else:
+            clusters.append(ch)
+    return "".join(reversed(clusters))
+
+
+def _strip_tones_for_lookup(text: str) -> str:
+    nfd = unicodedata.normalize("NFD", text)
+    no_marks = "".join(c for c in nfd if not unicodedata.combining(c)).lower()
+    return re.sub(r"[1-5]", "", no_marks)
+
+
+def _should_keep_ascii_in_aminoac_reverse(tok: str) -> bool:
+    """当 keep_ascii=True 时，区分应保留的英文/数字/代码与应反转的阿米诺斯语倒写拼音词。"""
+    if _PURE_NUMERIC_RE.match(tok) or _SALOYE_ATOMIC_RE.fullmatch(tok):
+        return True
+    if len(tok) >= 2 and tok.isupper() and tok.isalpha():
+        return True
+    if not _ASCII_ONLY_RE.match(tok):
+        return False
+    low = tok.lower()
+    # 含下划线、符号或 0/6/7/8/9 等非声调数字时视为英文/标识符保留
+    if not re.fullmatch(r"[a-z1-5]+", low) or not any(c.isalpha() for c in low):
+        return True
+    rev_plain = re.sub(r"[1-5]", "", low[::-1])
+    if is_valid_mandarin_pinyin(rev_plain):
+        return False
+    return True
 
 
 def translate_breakdown(
@@ -628,7 +743,11 @@ def translate_breakdown(
 
 
 def reverse_aminoac_to_pinyin(
-    text: str, tone_style: ToneStyle = None, custom_dict=None, options=None
+    text: str,
+    tone_style: ToneStyle = None,
+    custom_dict=None,
+    options=None,
+    include_core_dict: bool = None,
 ) -> str:
     """将阿米诺斯语或撒罗耶语逆向还原为正常词序/句序的拼音/原文，命中词典时反查原文。"""
     if not text or not text.strip():
@@ -636,15 +755,16 @@ def reverse_aminoac_to_pinyin(
     opts = _normalize_options(options)
     active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
     saloye_mode = is_saloye_style(tone_style)
-    inverse_dict = {
-        str(val).strip().lower(): str(key)
-        for key, val in active_dict.items()
-        if str(val).strip()
-    }
+    use_am_core = (custom_dict is None) if include_core_dict is None else bool(include_core_dict)
+    if saloye_mode:
+        inverse_dict = _build_inverse_dict(active_dict)
+    else:
+        base_am = _get_bundled_aminoac_dict() if use_am_core else None
+        inverse_dict = _build_inverse_dict(active_dict, base_dict=base_am)
 
     def _restore_line(line: str) -> str:
-        split_re = _SALOYE_REV_SENTENCE_SPLIT_RE if saloye_mode else _SENTENCE_SPLIT_RE
-        tail_re = _SALOYE_REV_SENTENCE_TAIL_RE if saloye_mode else _SENTENCE_TAIL_RE
+        split_re = _SALOYE_REV_SENTENCE_SPLIT_RE
+        tail_re = _SALOYE_REV_SENTENCE_TAIL_RE
         matches = split_re.findall(line)
         sentences = [m.strip() for m in matches if m.strip()]
         if not sentences:
@@ -666,12 +786,13 @@ def reverse_aminoac_to_pinyin(
                     )
                     idx += 2
                     if clause_body:
-                        tokens = _tokenize_saloye_reverse(clause_body)
+                        tokens = _tokenize_saloye_reverse(clause_body, inverse_dict)
                         restored_tokens = restore_saloye_clause(
                             tokens,
                             inverse_custom=inverse_dict,
                             reverse_word_order=opts["reverse_word_order"],
                             bracket_swapper=_swap_paired_brackets,
+                            pinyin_to_hanzi=opts["pinyin_to_hanzi"],
                         )
                         rendered = _join_tokens_smart(restored_tokens)
                     else:
@@ -680,25 +801,73 @@ def reverse_aminoac_to_pinyin(
                         clause_out.append(rendered + clause_delim)
                 restored_sentences.append(" ".join(c for c in clause_out if c).strip() + delimiter)
             else:
-                tokens = _REVERSE_TOKEN_RE.findall(content)
+                tokens = _tokenize_with_special_terms(
+                    content, _REVERSE_TOKEN_RE, inverse_dict.keys()
+                )
                 ordered = tokens[::-1] if opts["reverse_word_order"] else tokens
-                restored_tokens = []
-                for tok in ordered:
-                    low = tok.lower()
-                    if _PUNCT_ONLY_RE.match(tok):
-                        restored = _swap_paired_brackets(tok) if opts["reverse_word_order"] else tok
-                    elif low in inverse_dict:
-                        restored = inverse_dict[low]
-                    elif opts["keep_ascii"] and _ASCII_ONLY_RE.match(tok):
-                        restored = tok
-                    else:
-                        restored = low[::-1]
-                    restored_tokens.append(restored)
-                restored_sentences.append(_join_tokens_smart(restored_tokens) + delimiter)
+                if opts["pinyin_to_hanzi"]:
+                    from .p2c import decode_clause_with_anchors, join_chinese_tokens_smart
+
+                    p2c_items = []
+                    for tok in ordered:
+                        low = tok.lower()
+                        plain_key = _strip_tones_for_lookup(tok)
+                        if _PUNCT_ONLY_RE.match(tok):
+                            p_txt = _swap_paired_brackets(tok) if opts["reverse_word_order"] else tok
+                            p2c_items.append({"text": p_txt, "kind": "literal"})
+                        elif low in inverse_dict:
+                            zh_hit = inverse_dict[low]
+                            has_cjk = bool(re.search(r"[\u4e00-\u9fff]", zh_hit))
+                            p2c_items.append({"text": zh_hit, "kind": "anchor" if has_cjk else "literal"})
+                        elif plain_key and plain_key in inverse_dict:
+                            zh_hit = inverse_dict[plain_key]
+                            has_cjk = bool(re.search(r"[\u4e00-\u9fff]", zh_hit))
+                            p2c_items.append({"text": zh_hit, "kind": "anchor" if has_cjk else "literal"})
+                        elif opts["keep_ascii"] and _should_keep_ascii_in_aminoac_reverse(tok):
+                            p2c_items.append({"text": tok, "kind": "literal"})
+                        else:
+                            rev_py = _reverse_unicode_graphemes(low)
+                            p2c_items.append({"text": rev_py, "kind": "pinyin"})
+                    decoded_tokens = decode_clause_with_anchors(p2c_items)
+                    restored_sentences.append(join_chinese_tokens_smart(decoded_tokens) + delimiter)
+                else:
+                    restored_tokens = []
+                    for tok in ordered:
+                        low = tok.lower()
+                        plain_key = _strip_tones_for_lookup(tok)
+                        if _PUNCT_ONLY_RE.match(tok):
+                            restored = _swap_paired_brackets(tok) if opts["reverse_word_order"] else tok
+                        elif low in inverse_dict:
+                            restored = inverse_dict[low]
+                        elif plain_key and plain_key in inverse_dict:
+                            restored = inverse_dict[plain_key]
+                        elif opts["keep_ascii"] and _should_keep_ascii_in_aminoac_reverse(tok):
+                            restored = tok
+                        else:
+                            restored = _reverse_unicode_graphemes(low)
+                        restored_tokens.append(restored)
+                    restored_sentences.append(_join_tokens_smart(restored_tokens) + delimiter)
 
         if opts["reverse_sentence_order"] and not saloye_mode:
             restored_sentences.reverse()
-        restored_line = " ".join(s for s in restored_sentences if s).strip()
+        if not saloye_mode and opts["pinyin_to_hanzi"]:
+            joined_parts = []
+            for s in restored_sentences:
+                if not s:
+                    continue
+                if (
+                    joined_parts
+                    and joined_parts[-1][-1] in "。！？"
+                    and re.search(r"[\u4e00-\u9fff（《「『“‘]", s[0])
+                ):
+                    joined_parts.append(s)
+                elif joined_parts:
+                    joined_parts.append(" " + s)
+                else:
+                    joined_parts.append(s)
+            restored_line = "".join(joined_parts).strip()
+        else:
+            restored_line = " ".join(s for s in restored_sentences if s).strip()
         return _apply_punct_options(restored_line, opts)
 
     if "\n" in text.strip():
@@ -706,8 +875,293 @@ def reverse_aminoac_to_pinyin(
     return _restore_line(text.strip())
 
 
+def _build_inverse_candidates(source_dict: dict, base_dict: dict = None) -> dict[str, list[str]]:
+    """构建 {外文小写: [首选中文, 备选中文...]} 多候选逆向映射表。"""
+    grouped: dict[str, list[str]] = {}
+    if base_dict:
+        base_grouped: dict[str, list[str]] = {}
+        for key, val in base_dict.items():
+            low = str(val).strip().lower()
+            k_str = str(key).strip()
+            if low and k_str:
+                base_grouped.setdefault(low, []).append(k_str)
+        for low, keys in base_grouped.items():
+            ordered = sorted(dict.fromkeys(keys), key=len)
+            grouped[low] = ordered
+    if source_dict:
+        custom_grouped: dict[str, list[str]] = {}
+        for key, val in source_dict.items():
+            low = str(val).strip().lower()
+            k_str = str(key).strip()
+            if low and k_str:
+                custom_grouped.setdefault(low, []).append(k_str)
+        for low, keys in custom_grouped.items():
+            ordered = sorted(dict.fromkeys(keys), key=len)
+            prev = grouped.get(low, [])
+            grouped[low] = list(dict.fromkeys(ordered + prev))
+    return grouped
+
+
+def reverse_breakdown(
+    text: str,
+    tone_style: ToneStyle = None,
+    custom_dict=None,
+    options=None,
+    include_core_dict: bool = None,
+    top_k: int = 5,
+) -> list[dict]:
+    """生成「阿米诺斯语 / 撒罗耶语 → 中文」的逆向逐词对照表（含 Top-K 多候选译词供交互式替换）。"""
+    if not text or not text.strip():
+        return []
+    opts = _normalize_options(options)
+    active_dict = CUSTOM_TRANSLATION_DICT if custom_dict is None else custom_dict
+    saloye_mode = is_saloye_style(tone_style)
+    use_am_core = (custom_dict is None) if include_core_dict is None else bool(include_core_dict)
+
+    if saloye_mode:
+        inverse_dict = _build_inverse_dict(active_dict)
+        inverse_cands = _build_inverse_candidates(active_dict)
+        base_am_inv = {}
+    else:
+        base_am = _get_bundled_aminoac_dict() if use_am_core else None
+        inverse_dict = _build_inverse_dict(active_dict, base_dict=base_am)
+        inverse_cands = _build_inverse_candidates(active_dict, base_dict=base_am)
+        base_am_inv = _build_inverse_dict(base_am) if base_am else {}
+    custom_only_inv = _build_inverse_dict(active_dict)
+
+    rows: list[dict] = []
+    lines = [p.strip() for p in text.splitlines() if p.strip()]
+
+    for line_idx, line in enumerate(lines):
+        if line_idx > 0:
+            rows.append(
+                {
+                    "word": "↵",
+                    "pinyin": "-",
+                    "result": "\n",
+                    "source": "punct",
+                    "pos": "",
+                    "pos_label": "",
+                    "candidates": ["\n"],
+                    "is_newline": True,
+                }
+            )
+        matches = _SALOYE_REV_SENTENCE_SPLIT_RE.findall(line)
+        sentences = [m.strip() for m in matches if m.strip()]
+        if not sentences:
+            continue
+
+        sentence_row_groups: list[list[dict]] = []
+        for sentence in sentences:
+            tail_match = _SALOYE_REV_SENTENCE_TAIL_RE.match(sentence)
+            content, delimiter = (
+                (tail_match.group(1), tail_match.group(2)) if tail_match else (sentence, "")
+            )
+            sent_rows: list[dict] = []
+
+            if saloye_mode:
+                clause_pieces = _SALOYE_CLAUSE_SPLIT_RE.split(content)
+                idx = 0
+                while idx < len(clause_pieces):
+                    clause_body = clause_pieces[idx].strip()
+                    clause_delim = clause_pieces[idx + 1] if idx + 1 < len(clause_pieces) else ""
+                    idx += 2
+                    if clause_body:
+                        tokens = _tokenize_saloye_reverse(clause_body, inverse_dict)
+                        ordered = tokens[::-1] if opts["reverse_word_order"] else tokens
+                        clause_infos = [
+                            get_saloye_inverse_info(
+                                tok,
+                                inverse_custom=inverse_dict,
+                                top_k=top_k,
+                                pinyin_to_hanzi=opts["pinyin_to_hanzi"],
+                            )
+                            for tok in ordered
+                        ]
+                        # 用句级锚点 Viterbi 选出与正文译文一致的最优候选项并置顶
+                        if opts["pinyin_to_hanzi"] and any(inf["source"] == "p2c" for inf in clause_infos):
+                            from .p2c import decode_clause_with_anchors
+
+                            p2c_items = []
+                            for inf in clause_infos:
+                                if inf["source"] == "p2c":
+                                    py_stem = inf["pinyin"].split(" · ")[-1]
+                                    p2c_items.append(
+                                        {
+                                            "text": py_stem,
+                                            "kind": "pinyin",
+                                            "syllables": inf.get("syllables"),
+                                        }
+                                    )
+                                elif inf["source"] in ("punct", "ascii"):
+                                    p2c_items.append({"text": inf["result"], "kind": "literal"})
+                                else:
+                                    p2c_items.append({"text": inf["result"], "kind": "anchor"})
+                            decoded = decode_clause_with_anchors(p2c_items, top_k=max(top_k, 6))
+                            for inf, best_zh in zip(clause_infos, decoded):
+                                if inf["source"] == "p2c" and best_zh:
+                                    inf["result"] = best_zh
+                                    inf["candidates"] = list(
+                                        dict.fromkeys([best_zh] + inf["candidates"])
+                                    )[:top_k]
+                        for inf in clause_infos:
+                            if inf["source"] == "punct" and opts["reverse_word_order"]:
+                                swapped = _swap_paired_brackets(inf["result"])
+                                inf["result"] = swapped
+                                inf["candidates"] = [swapped]
+                            sent_rows.append(inf)
+                    if clause_delim:
+                        sent_rows.append(
+                            {
+                                "word": clause_delim,
+                                "pinyin": "-",
+                                "result": clause_delim,
+                                "source": "punct",
+                                "pos": "",
+                                "pos_label": "",
+                                "candidates": [clause_delim],
+                            }
+                        )
+            else:
+                tokens = _tokenize_with_special_terms(content, _REVERSE_TOKEN_RE, inverse_dict.keys())
+                ordered = tokens[::-1] if opts["reverse_word_order"] else tokens
+                p2c_items = []
+                am_meta: list[dict] = []
+
+                for tok in ordered:
+                    low = tok.lower()
+                    plain_key = _strip_tones_for_lookup(tok)
+                    if _PUNCT_ONLY_RE.match(tok):
+                        p_txt = _swap_paired_brackets(tok) if opts["reverse_word_order"] else tok
+                        am_meta.append(
+                            {
+                                "word": tok,
+                                "pinyin": "-",
+                                "result": p_txt,
+                                "source": "punct",
+                                "pos": "",
+                                "pos_label": "",
+                                "candidates": [p_txt],
+                            }
+                        )
+                        p2c_items.append({"text": p_txt, "kind": "literal"})
+                    elif low in inverse_dict or (plain_key and plain_key in inverse_dict):
+                        hit_key = low if low in inverse_dict else plain_key
+                        zh_hit = inverse_dict[hit_key]
+                        src_tag = "dict" if hit_key in custom_only_inv else ("am_core" if hit_key in base_am_inv else "dict")
+                        cands = inverse_cands.get(hit_key, [zh_hit])[:top_k]
+                        am_meta.append(
+                            {
+                                "word": tok,
+                                "pinyin": "-",
+                                "result": zh_hit,
+                                "source": src_tag,
+                                "pos": "",
+                                "pos_label": "",
+                                "candidates": cands,
+                            }
+                        )
+                        has_cjk = bool(re.search(r"[\u4e00-\u9fff]", zh_hit))
+                        p2c_items.append({"text": zh_hit, "kind": "anchor" if has_cjk else "literal"})
+                    elif opts["keep_ascii"] and _should_keep_ascii_in_aminoac_reverse(tok):
+                        am_meta.append(
+                            {
+                                "word": tok,
+                                "pinyin": "-",
+                                "result": tok,
+                                "source": "ascii",
+                                "pos": "",
+                                "pos_label": "",
+                                "candidates": [tok],
+                            }
+                        )
+                        p2c_items.append({"text": tok, "kind": "literal"})
+                    else:
+                        rev_py = _reverse_unicode_graphemes(low)
+                        am_meta.append(
+                            {
+                                "word": tok,
+                                "pinyin": rev_py,
+                                "result": rev_py,
+                                "source": "p2c" if opts["pinyin_to_hanzi"] else "pinyin",
+                                "pos": "",
+                                "pos_label": "",
+                                "candidates": [rev_py],
+                            }
+                        )
+                        p2c_items.append({"text": rev_py, "kind": "pinyin"})
+
+                if opts["pinyin_to_hanzi"] and any(m["source"] == "p2c" for m in am_meta):
+                    from .p2c import decode_clause_with_anchors, pinyin_to_hanzi_candidates
+
+                    decoded = decode_clause_with_anchors(p2c_items, top_k=max(top_k, 6))
+                    for meta, best_zh in zip(am_meta, decoded):
+                        if meta["source"] == "p2c":
+                            raw_py = meta["pinyin"]
+                            cands = [w for w, _, _ in pinyin_to_hanzi_candidates(raw_py, top_k=top_k)]
+                            meta["result"] = best_zh
+                            meta["candidates"] = list(dict.fromkeys([best_zh] + cands + [raw_py]))[:top_k]
+                sent_rows.extend(am_meta)
+
+            if delimiter:
+                sent_rows.append(
+                    {
+                        "word": delimiter,
+                        "pinyin": "-",
+                        "result": delimiter,
+                        "source": "punct",
+                        "pos": "",
+                        "pos_label": "",
+                        "candidates": [delimiter],
+                    }
+                )
+            sentence_row_groups.append(sent_rows)
+
+        if opts["reverse_sentence_order"] and not saloye_mode:
+            sentence_row_groups.reverse()
+        for grp in sentence_row_groups:
+            rows.extend(grp)
+
+    return rows
+
+
+def reassemble_reverse_breakdown(
+    rows: list[dict], tone_style: ToneStyle = None, options=None
+) -> str:
+    """将用户选定候选词后的逆向逐词对照行重新拼接为完整中文译文。"""
+    if not rows:
+        return ""
+    opts = _normalize_options(options)
+    saloye_mode = is_saloye_style(tone_style)
+    lines: list[list[str]] = [[]]
+    for row in rows:
+        if row.get("is_newline") or row.get("result") == "\n":
+            lines.append([])
+        else:
+            res = str(row.get("result", "")).strip()
+            if res:
+                lines[-1].append(res)
+
+    rendered_lines: list[str] = []
+    if not saloye_mode and opts["pinyin_to_hanzi"]:
+        from .p2c import join_chinese_tokens_smart
+
+        for line_toks in lines:
+            if line_toks:
+                rendered_lines.append(join_chinese_tokens_smart(line_toks))
+    else:
+        for line_toks in lines:
+            if line_toks:
+                rendered_lines.append(_join_tokens_smart(line_toks))
+
+    return _apply_punct_options("\n".join(rendered_lines), opts)
+
+
 _SOURCE_LABELS = {
     "dict": "词典",
+    "am_core": "阿语词典",
+    "sl_derived": "撒语派生",
+    "p2c": "离线转汉字",
     "punct": "标点",
     "ascii": "保留",
     "pinyin": "拼音",

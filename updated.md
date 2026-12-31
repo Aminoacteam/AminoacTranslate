@@ -1,5 +1,33 @@
 # 更新日志
 
+## 更新日志 （2027-01-01 / v2.6.0）
+
+### 新增功能
+- **离线「拼音 → 汉字（P2C）」解码与词典锚点约束 Viterbi（[core/p2c.py](core/p2c.py)）**：
+  - 零额外依赖，延迟加载 `jieba` 词频、`pypinyin` 声调与内置领域词典构建 **182,789** 词条的带调/无调双索引，并以 `marshal v2` 缓存至系统临时目录（不影响启动速度，热加载后约 `3.5 ms/句`）
+  - 统一支持古韵（`Style.TONE`）、音韵（`Style.TONE2/TONE3`）、无声调（`Style.NORMAL`）及撒罗耶语显式音节切分，利用声调唯一约束与字符级音节 DAG 同步消解音节切分歧义（如 `xīān → 西安`、`fāngàn → 方案` / `fǎngǎn → 反感`）与同音字歧义（`huājiāo → 花椒` / `huājiào → 花轿`）
+  - 句级词典锚点约束 Viterbi 结合相邻搭配词频与粗粒度词性转移，使阿米诺斯语 / 撒罗耶语 → 中文直接输出自然汉字（如 `白雪 已覆盖 古老 之 城墙.`、`不 破 楼兰 终 不 归.`、`今 天 天 气 不 错, 我们 去 湖神庙 喝 蜜茶.`）；在「翻译规则与偏好」新增 **「逆向还原自动拼音转汉字（离线解码）」** 开关（默认开启，可随时切回纯拼音输出）
+- **逆向逐词对照与 Top-K 多候选交互替换**：
+  - 新增 `get_saloye_inverse_info()`、`reverse_breakdown()` 与 `reassemble_reverse_breakdown()`，覆盖撒罗耶语 180 组多义词典候选、派生多义候选（如 `Qonuqlar → 客们 / 游客们`）、阿米诺斯语内置词典候选及离线 P2C 候选
+  - 升级 [ui/dialogs.py](ui/dialogs.py) 逐词对照弹窗：当目标语言为中文时自动切换为逆向多候选模式，点击备选胶囊实时预览重拼译文并支持一键 **「应用到译文」**
+- **可选 AI 语境润色（[core/ai_postedit.py](core/ai_postedit.py)）**：
+  - 纯标准库 `urllib.request` 实现，兼容 **Ollama 本地 / LM Studio / DeepSeek / OpenAI** 及自定义 OpenAI 兼容端点；将规则初译与逐词「词典锚点 / 备选词」打包进提示词，严格保留专名与词典释义、避免大模型幻觉
+  - 在规则设置弹窗新增 AI 预设配置与 **「测试连接」** 按钮（持久化至 `settings.json`），在 [flet_Main.py](flet_Main.py) 输出栏新增 ✨ AI 语境润色按钮（仅目标为中文时显示）
+
+### 准确率优化与修复
+- **撒罗耶语 414 音节精确 DP 逆向引擎与句法升级（[core/saloye.py](core/saloye.py)）**：
+  - 用基于 `pypinyin.pinyin_dict` 自动生成的 414 合法普通话音节词首/词中精确逆映射表取代旧手写前缀剥离，95 词实测集 OOV 拼音回译一致率由 **75.0% 提升至 100.0%**（修复 `voa/vou/voy/yu+/v→w/oal` 失真）
+  - 修复数字、时间、编号、全大写缩写与未收录外源专名被误倒序的问题（`Bitig voyman Hurs 48 → 48小时 漫游 手记`、`Kroran` / `08:30–21:00` / `EXV-T01` 保持原貌）
+  - 优化撒语多义词典默认短词根选择（如 `Baliq → 城` 消除「孤古城」、`Daran → 金`、`St. Sophia → 圣索菲亚`）并新增 `bar`（`有[v]` vs `全部[num]`）上下文跨词性消歧
+  - 升级 `restore_saloye_clause` 支持迭代名词短语与三词地理复合（`Tagh Qar Tarik kar → 使暗 雪山`、`Zong Duvar Qash Ven → 望 玉门关`）、嵌套属格（`Tamgha zi Tagh Qar → 雪山之印`）、不及物动词黑名单及物性判断（`Yeyezh som niy'ad → 打印 三折页`、`St. Sophia dro. → 去 圣索菲亚.`）、独立分句连词 `da` 与无谓语 `PP + NP` 语序
+  - 正向 `translate_saloye_clause` 接入 `jieba.posseg` 识别未收录中文动词 +「了」转 `V zin`，从源头避免「了」误转 `yel` 与词典词「风」相撞
+- **阿米诺斯语逆向修复与核心词典自动反查（[core/translate.py](core/translate.py)）**：
+  - 逆向默认融合 [dicts/aminoac.json](dicts/aminoac.json)（带 `mtime` 自动热重载缓存）并支持多词与含符号专名最长匹配（`Ougehgnog Gnabnail Aminoac → 阿米诺斯联邦共和国`、`Gnehcug Hoikim → 霍伊肯古城`、`Al'amic → 阿拉米斯`、`A-Lone I → 阿龙一世`、`St. Sophia. → 圣索菲亚.`）
+  - 修复 `keep_ascii=True` 时阿语倒写词被整体跳过不反转的 Bug，改用普通话合法音节验证精准区分阿语词与英文/数字；补齐半角句号断句与 NFD 组合音标字素簇安全反转；同步修复正向含标点句中漏用 `_tokenize_with_custom_dict` 的问题
+
+### 测试与版本
+- 单元测试由 49 个扩充至 **54** 个全部通过（新增阿语核心词典与 `keep_ascii`/NFD 逆向测试、撒语 414 音节逆映射与句法测试、离线 P2C 声调/锚点解码测试、逆向多候选重拼测试及 AI 提示词锚定与模拟 HTTP 测试）；版本号统一更新至 `2.6.0`
+
 ## 更新日志 （2026-12-31 / v2.5.0）
 
 ### 新增功能

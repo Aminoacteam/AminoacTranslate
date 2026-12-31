@@ -11,6 +11,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from core.ai_postedit import postedit_translation
 from core.audio import (
     EDGE_TTS_AVAILABLE,
     FLET_AUDIO_AVAILABLE,
@@ -111,6 +112,7 @@ def main(page: ft.Page):
         "is_speaking": False,
     }
     translation_options = dict(user_settings["options"])
+    ai_config = dict(user_settings["ai_config"])
     tts_settings = {
         "voice_id": user_settings["tts_voice_id"],
         "rate": user_settings["tts_rate"],
@@ -157,6 +159,7 @@ def main(page: ft.Page):
                     "mode": "to_pinyin" if state["target_lang"] == "zh" else "to_aminoac",
                     "max_history": state["max_history"],
                     "options": dict(translation_options),
+                    "ai_config": dict(ai_config),
                     "tts_voice_id": tts_settings["voice_id"],
                     "tts_rate": tts_settings["rate"],
                     "tts_reverse": tts_settings["reverse"],
@@ -310,7 +313,7 @@ def main(page: ft.Page):
             return active_am_style().description
         if dst == "sl":
             return "默认无声调 · 宽式 IPA"
-        return "词典 / 拼音还原"
+        return "词典 / 离线拼音转汉字" if translation_options.get("pinyin_to_hanzi", True) else "词典 / 拼音还原"
 
     # --- 顶部与输入输出控件 ---
     p0 = palette()
@@ -421,6 +424,12 @@ def main(page: ft.Page):
         target_lang_dropdown.value = state["target_lang"]
         am_tone_row.visible = state["target_lang"] == "am"
         source_speak_button.visible = state["source_lang"] == "sl"
+        ai_polish_button.visible = state["target_lang"] == "zh"
+        breakdown_button.tooltip = (
+            "逆向逐词对照与多候选切换（点击备选词可一键替换）"
+            if state["target_lang"] == "zh"
+            else "查看逐词对照（分词 → 拼音/IPA → 译文）"
+        )
         refresh_am_tone_pills()
         tone_desc_text.value = target_sub_hint()
         input_field.hint_text = source_hint_text()
@@ -550,6 +559,7 @@ def main(page: ft.Page):
     )
 
     def on_option_changed():
+        tone_desc_text.value = target_sub_hint()
         persist_settings()
         retranslate_if_present("已更新翻译规则并重新翻译")
         page.update()
@@ -563,6 +573,17 @@ def main(page: ft.Page):
         history_panel.enforce_limit()
         page.update()
 
+    def on_ai_config_changed():
+        p = palette()
+        ai_polish_button.icon_color = p["primary"] if ai_config.get("enabled") else p["muted"]
+        ai_polish_button.tooltip = (
+            f"AI 语境润色（{ai_config.get('model') or '已启用'}，词典锚点防幻觉）"
+            if ai_config.get("enabled")
+            else "AI 语境润色（点击前往设置启用，支持 Ollama / OpenAI / DeepSeek）"
+        )
+        persist_settings()
+        page.update()
+
     rules_dialog = build_rules_dialog(
         page=page,
         get_palette=palette,
@@ -570,6 +591,9 @@ def main(page: ft.Page):
         initial_max_history=state["max_history"],
         on_option_changed=on_option_changed,
         on_max_history_changed=on_max_history_changed,
+        ai_config=ai_config,
+        on_ai_config_changed=on_ai_config_changed,
+        notify=notify,
     )
     rules_button = ft.IconButton(
         icon=ft.Icons.SETTINGS,
@@ -920,9 +944,18 @@ def main(page: ft.Page):
 
     def open_breakdown_click(e):
         source_text = (input_field.value or "").strip()
+        is_reverse = state["target_lang"] == "zh"
         if not source_text:
-            notify("请先输入要拆解的中文内容")
+            notify("请先输入要拆解的内容")
             return
+
+        def _apply_candidate_result(new_text: str):
+            output_field.value = new_text
+            status_text.value = "已应用多候选校对结果"
+            status_text.color = palette()["muted"]
+            history_panel.add_record(source_text, new_text, f"{history_style_label()}·校对")
+            page.update()
+
         show_breakdown_dialog(
             page=page,
             file_picker=file_picker,
@@ -933,7 +966,41 @@ def main(page: ft.Page):
             on_add_to_dict=lambda word: dict_ctrl.open(prefill_word=word),
             copy_to_clipboard=copy_to_clipboard,
             notify=notify,
+            reverse_mode=is_reverse,
+            on_apply_text=_apply_candidate_result if is_reverse else None,
         )
+
+    async def ai_polish_click(e):
+        if state["target_lang"] != "zh":
+            notify("AI 语境润色仅用于「阿米诺斯语 / 撒罗耶语 → 中文」方向")
+            return
+        if not ai_config.get("enabled"):
+            page.show_dialog(rules_dialog)
+            notify("请先启用并配置 AI 润色接口（支持本地 Ollama / OpenAI / DeepSeek）")
+            return
+        source_text = (input_field.value or "").strip()
+        if not source_text:
+            notify("请先输入要润色的外文内容")
+            return
+        draft = (output_field.value or "").strip() or translate_by_mode(source_text)
+        set_busy(True, f"正在 AI 语境润色（{ai_config.get('model') or 'LLM'}）...")
+        try:
+            polished = await asyncio.to_thread(
+                postedit_translation,
+                source_text,
+                draft,
+                current_style(),
+                dict(ai_config),
+                None,
+                dict(translation_options),
+            )
+            output_field.value = polished
+            history_panel.add_record(source_text, polished, f"{history_style_label()}·AI")
+            notify("AI 语境润色完成")
+        except Exception as exc:
+            notify(f"AI 润色失败：{exc}", is_error=True)
+        finally:
+            set_busy(False)
 
     # --- 工具栏按钮 ---
     upload_button = ft.IconButton(
@@ -981,8 +1048,23 @@ def main(page: ft.Page):
     breakdown_button = ft.IconButton(
         icon=ft.Icons.FORMAT_LIST_BULLETED,
         icon_color=p0["muted"],
-        tooltip="查看逐词对照（分词 → 拼音 → 倒序结果）",
+        tooltip=(
+            "逆向逐词对照与多候选切换（点击备选词可一键替换）"
+            if state["target_lang"] == "zh"
+            else "查看逐词对照（分词 → 拼音/IPA → 译文）"
+        ),
         on_click=open_breakdown_click,
+    )
+    ai_polish_button = ft.IconButton(
+        icon=ft.Icons.AUTO_AWESOME,
+        icon_color=p0["primary"] if ai_config.get("enabled") else p0["muted"],
+        visible=(state["target_lang"] == "zh"),
+        tooltip=(
+            f"AI 语境润色（{ai_config.get('model') or '已启用'}，词典锚点防幻觉）"
+            if ai_config.get("enabled")
+            else "AI 语境润色（点击前往设置启用，支持 Ollama / OpenAI / DeepSeek）"
+        ),
+        on_click=ai_polish_click,
     )
     save_button = ft.IconButton(
         icon=ft.Icons.SAVE_ALT,
@@ -1071,7 +1153,7 @@ def main(page: ft.Page):
                 ft.Container(output_field, expand=True),
                 saloye_ipa_bar,
                 ft.Row(
-                    [copy_button, speak_button, tts_ctrl.button, breakdown_button, save_button, ft.Container(expand=True), progress_ring, status_text],
+                    [copy_button, speak_button, tts_ctrl.button, breakdown_button, ai_polish_button, save_button, ft.Container(expand=True), progress_ring, status_text],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     spacing=2,
                 ),
@@ -1125,6 +1207,7 @@ def main(page: ft.Page):
         translation_card.border = ft.Border.all(1, p["border"])
         for btn in (upload_button, batch_button, clear_button, copy_button, breakdown_button, save_button, rules_button, help_button, theme_button):
             btn.icon_color = p["muted"]
+        ai_polish_button.icon_color = p["primary"] if ai_config.get("enabled") else p["muted"]
         mode_toggle_button.icon_color = p["primary"]
         speak_button.icon_color = p["muted"] if tts_enabled else p["disabled"]
         theme_button.icon = ft.Icons.LIGHT_MODE if state["is_dark"] else ft.Icons.DARK_MODE

@@ -154,9 +154,18 @@ class TestTranslate(unittest.TestCase):
             ),
             "（oahin）",
         )
-        # 逆向还原括号方向同样正确
+        # 逆向还原括号方向同样正确（默认汉字与纯拼音双模式均验证）
         self.assertEqual(
             reverse_aminoac_to_pinyin("（oahin） ihsec。", TONE_STYLES[2], custom_dict={}),
+            "测试（你好）。",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(
+                "（oahin） ihsec。",
+                TONE_STYLES[2],
+                custom_dict={},
+                options={"pinyin_to_hanzi": False},
+            ),
             "ceshi （nihao）。",
         )
 
@@ -601,7 +610,13 @@ class TestCommunityDict(unittest.TestCase):
 class TestReverseAndBreakdown(unittest.TestCase):
     def test_reverse_aminoac_to_pinyin_and_dict(self):
         aminoac = detect_and_translate("你好，世界。", TONE_STYLES[2], custom_dict={})
-        restored = reverse_aminoac_to_pinyin(aminoac, TONE_STYLES[2], custom_dict={})
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(aminoac, TONE_STYLES[2], custom_dict={}),
+            "你好，世界。",
+        )
+        restored = reverse_aminoac_to_pinyin(
+            aminoac, TONE_STYLES[2], custom_dict={}, options={"pinyin_to_hanzi": False}
+        )
         self.assertEqual(restored, "nihao， shijie。")
 
         aminoac_dict = detect_and_translate("4 3", TONE_STYLES[2], custom_dict={"4": "Hello", "3": "World"})
@@ -1115,6 +1130,405 @@ class TestSaloye(unittest.TestCase):
             saved_am = save_aminoac_core_dict({"测试": "Ihssec"}, file_path=am_tmp)
             self.assertEqual(saved_am, {"测试": "Ihssec"})
             self.assertEqual(load_aminoac_core_dict(am_tmp), {"测试": "Ihssec"})
+
+    def test_aminoac_reverse_core_dict_keep_ascii_and_unicode(self):
+        import unicodedata
+
+        # 1. 默认加载 dicts/aminoac.json 并支持多词与含标点专名匹配，优先规范短名
+        self.assertEqual(reverse_aminoac_to_pinyin("Gnehcug Hoikim", TONE_STYLES[2]), "霍伊肯古城")
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Ougehgnog Gnabnail Aminoac", TONE_STYLES[2]),
+            "阿米诺斯联邦共和国",
+        )
+        self.assertEqual(reverse_aminoac_to_pinyin("Al'amic", TONE_STYLES[2]), "阿拉米斯")
+        self.assertEqual(reverse_aminoac_to_pinyin("A-Lone I", TONE_STYLES[2]), "阿龙一世")
+        self.assertEqual(reverse_aminoac_to_pinyin("St. Sophia.", TONE_STYLES[2]), "圣索菲亚.")
+        self.assertEqual(reverse_aminoac_to_pinyin("Haimgim uy Ibash", TONE_STYLES[2]), "伊巴什与海境")
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(
+                "Haimgim uy Ibash", TONE_STYLES[2], options={"pinyin_to_hanzi": False}
+            ),
+            "伊巴什 yu 海境",
+        )
+
+        # 2. keep_ascii=True 不再跳过合法阿米诺斯语倒写词，同时保护英文/数字/编号
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(
+                "Eijihs oahin",
+                TONE_STYLES[2],
+                custom_dict={},
+                options={"keep_ascii": True, "pinyin_to_hanzi": False},
+            ),
+            "nihao shijie",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(
+                "2026 Python oahin",
+                TONE_STYLES[2],
+                custom_dict={},
+                options={"keep_ascii": True, "pinyin_to_hanzi": False},
+            ),
+            "nihao Python 2026",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(
+                "2026 Python oahin",
+                TONE_STYLES[2],
+                custom_dict={},
+                options={"keep_ascii": True},
+            ),
+            "你好 Python 2026",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(
+                "4eij4ihs o3ah3in",
+                TONE_STYLES[1],
+                custom_dict={},
+                options={"keep_ascii": True, "pinyin_to_hanzi": False},
+            ),
+            "ni3ha3o shi4jie4",
+        )
+
+        # 3. 英文句号断句与 NFD 组合音标安全反转
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(
+                "Eijihs. Oahin.",
+                TONE_STYLES[2],
+                custom_dict={},
+                options={"pinyin_to_hanzi": False},
+            ),
+            "nihao. shijie.",
+        )
+        nfd_text = unicodedata.normalize("NFD", "Èijìhs oǎhǐn")
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(
+                nfd_text,
+                TONE_STYLES[0],
+                custom_dict={},
+                options={"pinyin_to_hanzi": False},
+            ),
+            "nǐhǎo shìjiè",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(nfd_text, TONE_STYLES[0], custom_dict={}),
+            "你好世界",
+        )
+
+        # 4. 正向含标点句中保留自定义多字含间隔号人名
+        from core.community_dict import load_aminoac_core_dict
+
+        am_core = load_aminoac_core_dict()
+        self.assertIn(
+            "Boan Ibashwig",
+            detect_and_translate("堡安·伊巴什维格，你好。", TONE_STYLES[2], custom_dict=am_core),
+        )
+
+    def test_saloye_exact_syllable_inverse_and_syntax_upgrades(self):
+        from core.saloye import pinyin_to_saloye_word, reverse_saloye_token
+
+        # 1. 精确 414 合法拼音音节 DP 逆向还原（修复 voa/vou/voy/yu+/v->w/oal 失真）
+        for zh_word in ("花椒", "电脑", "温暖", "旅游", "朋友", "文化", "社会", "中国", "网络", "老师", "问题", "思考", "工作", "来到", "古老"):
+            sl_w, expected_py = pinyin_to_saloye_word(zh_word)
+            self.assertEqual(
+                reverse_saloye_token(sl_w, inverse_custom={}),
+                expected_py,
+                f"{zh_word} -> {sl_w}",
+            )
+
+        # 2. 数字、原子词块、全大写缩写与未收录外源专名原样保留
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Bitig voyman Hurs 48", self.saloye_style, custom_dict={}),
+            "48小时 漫游 手记",
+        )
+        self.assertEqual(reverse_saloye_token("Kroran", inverse_custom={}), "Kroran")
+        self.assertEqual(reverse_saloye_token("ATLAS", inverse_custom={}), "ATLAS")
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("08:30–21:00 hach", self.saloye_style, custom_dict={}),
+            "08:30–21:00 开",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("EXV-T01 kor", self.saloye_style, custom_dict={}),
+            "看 EXV-T01",
+        )
+
+        # 3. 迭代 NP / 三词复合 / 嵌套属格 / 通用短词根与动词及物性还原
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Tagh Qar Tarik kar", self.saloye_style, custom_dict={}),
+            "使暗 雪山",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Zong Duvar Qash Ven", self.saloye_style, custom_dict={}),
+            "望 玉门关",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Baliq Tanha ngoc Men", self.saloye_style, custom_dict={}),
+            "我 从孤城",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Qum Sarigh yiaz Jang Bak", self.saloye_style, custom_dict={}),
+            "在黄沙 百战",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Kroran Na Buz Zin Da", self.saloye_style, custom_dict={}),
+            "已不破 Kroran 则",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Yeyezh som niy'ad", self.saloye_style, custom_dict={}),
+            "打印 三折页",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("St. Sophia dro.", self.saloye_style, custom_dict={}),
+            "去 圣索菲亚.",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Tamgha zi Tagh Qar", self.saloye_style, custom_dict={}),
+            "雪山之印",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Bitig zi Baliq Hoikim", self.saloye_style, custom_dict={}),
+            "霍伊肯古城之手记",
+        )
+
+        # 4. bar 跨词性消歧（有[v] vs 全部[num]）
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Men Kitab Bar", self.saloye_style, custom_dict={}),
+            "我 有 书",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Kitab Bar Men", self.saloye_style, custom_dict={}),
+            "我 有 书",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Baliq yiaz Suv Bar", self.saloye_style, custom_dict={}),
+            "在城 有 水",
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin("Kishi Bar Kel Zin", self.saloye_style, custom_dict={}),
+            "全部民 已来",
+        )
+
+        # 5. 未收录中文动词 + 了 自动走 V zin，避免“了”误转 yel 撞词典“风”
+        sl_cover = detect_and_translate("白雪覆盖了古老的城墙。", self.saloye_style, custom_dict={})
+        self.assertIn("zin", sl_cover)
+        self.assertNotIn("yel", sl_cover.split())
+        back_cover_py = reverse_aminoac_to_pinyin(
+            sl_cover, self.saloye_style, custom_dict={}, options={"pinyin_to_hanzi": False}
+        )
+        self.assertIn("已fugai", back_cover_py)
+        self.assertNotIn("风", back_cover_py)
+        back_cover_zh = reverse_aminoac_to_pinyin(sl_cover, self.saloye_style, custom_dict={})
+        self.assertEqual(back_cover_zh, "白雪 已覆盖 古老 之 城墙.")
+
+    def test_offline_p2c_decoder_aminoac_and_saloye(self):
+        from core.p2c import pinyin_to_hanzi, pinyin_to_hanzi_candidates
+
+        # 1. 带声调消歧（音节切分歧义 + 同音字歧义）
+        self.assertEqual(pinyin_to_hanzi("huājiāo"), "花椒")
+        self.assertEqual(pinyin_to_hanzi("huājiào"), "花轿")
+        self.assertEqual(pinyin_to_hanzi("xīān"), "西安")
+        self.assertEqual(pinyin_to_hanzi("fāngàn"), "方案")
+        self.assertEqual(pinyin_to_hanzi("fǎngǎn"), "反感")
+        self.assertEqual(pinyin_to_hanzi("ni3ha3o"), "你好")
+        cands = [w for w, _, _ in pinyin_to_hanzi_candidates("shijie", top_k=5)]
+        self.assertIn("世界", cands)
+
+        # 2. 阿米诺斯语三声调整句闭环还原为自然汉字
+        samples = [
+            "今天天气不错，我们走吧！",
+            "人工智能正在改变世界。",
+            "这是一个非常重要的方案。",
+            "白雪覆盖了古老的城墙。",
+            "他在图书馆安静地看书。",
+            "我们需要提高翻译准确率。",
+            "请把这份文件发给我。",
+        ]
+        for style in TONE_STYLES[:3]:
+            for sent in samples:
+                am = detect_and_translate(sent, style, custom_dict={})
+                back = reverse_aminoac_to_pinyin(am, style)
+                self.assertEqual(back, sent, f"{style.name}: {sent} -> {am} -> {back}")
+
+        # 古韵/音韵下连“花椒和白菜放在木桌上。”也能精确区分“花椒”与“木桌”
+        for style in (TONE_STYLES[0], TONE_STYLES[1]):
+            am_food = detect_and_translate("花椒和白菜放在木桌上。", style, custom_dict={})
+            self.assertEqual(reverse_aminoac_to_pinyin(am_food, style), "花椒和白菜放在木桌上。")
+
+        # 3. 撒罗耶语词典锚点约束 Viterbi 解码（解决 jin+天/天+qi/不+cuo、已+覆盖、楼兰、方案 等）
+        sl_weather = detect_and_translate("今天天气不错，我们去湖神庙喝蜜茶。", self.saloye_style, custom_dict={})
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(sl_weather, self.saloye_style, custom_dict={}),
+            "今 天 天 气 不 错, 我们 去 湖神庙 喝 蜜茶.",
+        )
+        sl_poem = detect_and_translate(
+            "青海长云暗雪山，孤城遥望玉门关。黄沙百战穿金甲，不破楼兰终不还。",
+            self.saloye_style,
+            custom_dict={},
+        )
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(sl_poem, self.saloye_style, custom_dict={}),
+            "青海 长云 暗雪山, 孤城 望 玉门关. 黄沙 百战 穿 金甲, 不 破 楼兰 终 不 归.",
+        )
+        sl_happy = detect_and_translate("我很高兴来到海境。", self.saloye_style, custom_dict={})
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(sl_happy, self.saloye_style, custom_dict={}),
+            "我 很 高兴 来到 海境.",
+        )
+        sl_acc = detect_and_translate("我们需要提高翻译准确率。", self.saloye_style, custom_dict={})
+        self.assertEqual(
+            reverse_aminoac_to_pinyin(sl_acc, self.saloye_style, custom_dict={}),
+            "我们 需要 提高 翻译 准确率.",
+        )
+
+        # 4. pinyin_to_hanzi 规则开关持久化
+        with tempfile.TemporaryDirectory() as td:
+            sp = os.path.join(td, "p2c_settings.json")
+            save_settings({"options": {"pinyin_to_hanzi": False}}, path=sp)
+            loaded = load_settings(path=sp)
+            self.assertFalse(loaded["options"]["pinyin_to_hanzi"])
+
+    def test_reverse_breakdown_and_candidate_reassembly(self):
+        from core.translate import reassemble_reverse_breakdown, reverse_breakdown
+
+        # 1. 撒罗耶语逆向逐词对照与多候选切换（含 OOV 拼音候选与词典多义项）
+        sl_rows = reverse_breakdown(
+            "Ngash'ouzh dar yiaz'ngaf yiac'iab eh voaj'auh.",
+            self.saloye_style,
+            custom_dict={},
+            top_k=5,
+        )
+        by_sl = {r["word"].lower(): r for r in sl_rows}
+        self.assertEqual(by_sl["voaj'auh"]["source"], "p2c")
+        self.assertIn("花椒", by_sl["voaj'auh"]["candidates"])
+        self.assertIn("木材", by_sl["dar"]["candidates"])
+        self.assertIn("和", by_sl["eh"]["candidates"])
+        # 模拟用户在弹窗点击“花椒”备选并重新拼接译文
+        by_sl["voaj'auh"]["result"] = "花椒"
+        self.assertEqual(
+            reassemble_reverse_breakdown(sl_rows, self.saloye_style),
+            "花椒 与 白菜 放在 木 桌上.",
+        )
+
+        # 撒语派生词与多义词典候选
+        derived_rows = reverse_breakdown("Qonuqlar Baliq Bar", self.saloye_style, custom_dict={})
+        by_d = {r["word"].lower(): r for r in derived_rows}
+        self.assertEqual(by_d["qonuqlar"]["source"], "sl_derived")
+        self.assertIn("游客们", by_d["qonuqlar"]["candidates"])
+        self.assertIn("古城", by_d["baliq"]["candidates"])
+        self.assertIn("全部", by_d["bar"]["candidates"])
+
+        # 2. 阿米诺斯语逆向逐词对照（含内置核心词典多候选与离线转汉字候选）
+        am_rows = reverse_breakdown("Haimgim uy Ibash", TONE_STYLES[2])
+        by_am = {r["word"]: r for r in am_rows}
+        self.assertEqual(by_am["Haimgim"]["source"], "am_core")
+        self.assertIn("海境市", by_am["Haimgim"]["candidates"])
+        self.assertEqual(by_am["uy"]["source"], "p2c")
+        self.assertEqual(reassemble_reverse_breakdown(am_rows, TONE_STYLES[2]), "伊巴什与海境")
+        by_am["Haimgim"]["result"] = "海境市"
+        self.assertEqual(reassemble_reverse_breakdown(am_rows, TONE_STYLES[2]), "伊巴什与海境市")
+
+        md = format_breakdown(am_rows, fmt="md")
+        self.assertIn("阿语词典", md)
+        self.assertIn("离线转汉字", md)
+
+    def test_ai_postedit_grounding_mocked_http_and_settings(self):
+        import io
+        import json as _json
+        from unittest.mock import patch
+
+        from core.ai_postedit import (
+            _clean_llm_output,
+            build_postedit_messages,
+            normalize_ai_config,
+            postedit_translation,
+        )
+
+        # 1. 词典锚点与备选词正确注入提示词
+        msgs = build_postedit_messages(
+            "Ngash'ouzh dar yiaz'ngaf yiac'iab eh voaj'auh.",
+            "花轿 与 白菜 放在 木 桌上.",
+            tone_style=self.saloye_style,
+            custom_dict={},
+        )
+        self.assertEqual(len(msgs), 2)
+        self.assertIn("词典锚点", msgs[0]["content"])
+        self.assertIn("花椒", msgs[1]["content"])
+        self.assertIn("备选:", msgs[1]["content"])
+
+        # 2. 清理思考标签、代码块与引号
+        self.assertEqual(
+            _clean_llm_output("<think>分析中...</think>\n```text\n“花椒与白菜放在木桌上。”\n```"),
+            "花椒与白菜放在木桌上。",
+        )
+
+        # 3. 模拟 OpenAI 兼容接口调用验证请求载荷、Header 与返回结果
+        captured = {}
+
+        class _FakeResp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def _fake_urlopen(req, timeout=None):
+            captured["url"] = req.full_url
+            captured["auth"] = req.get_header("Authorization")
+            captured["body"] = _json.loads(req.data.decode("utf-8"))
+            captured["timeout"] = timeout
+            resp_json = {
+                "choices": [{"message": {"content": "花椒和白菜放在木桌上。"}}]
+            }
+            return _FakeResp(_json.dumps(resp_json, ensure_ascii=False).encode("utf-8"))
+
+        with patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+            polished = postedit_translation(
+                "Ngash'ouzh dar yiaz'ngaf yiac'iab eh voaj'auh.",
+                draft_zh="花轿 与 白菜 放在 木 桌上.",
+                tone_style=self.saloye_style,
+                ai_config={
+                    "enabled": True,
+                    "base_url": "http://localhost:11434/v1",
+                    "api_key": "test-key",
+                    "model": "qwen2.5:3b",
+                    "timeout": 20,
+                },
+                custom_dict={},
+            )
+        self.assertEqual(polished, "花椒和白菜放在木桌上。")
+        self.assertEqual(captured["url"], "http://localhost:11434/v1/chat/completions")
+        self.assertEqual(captured["auth"], "Bearer test-key")
+        self.assertEqual(captured["body"]["model"], "qwen2.5:3b")
+        self.assertEqual(captured["timeout"], 20)
+
+        # 4. 参数校验与 settings.json 持久化
+        with self.assertRaises(ValueError):
+            postedit_translation(
+                "Hoikim",
+                tone_style=self.saloye_style,
+                ai_config={"base_url": "ftp://bad", "model": "m"},
+            )
+        norm = normalize_ai_config({"enabled": True, "timeout": 999, "preset": "deepseek"})
+        self.assertEqual(norm["timeout"], 120)
+        self.assertEqual(norm["preset"], "deepseek")
+
+        with tempfile.TemporaryDirectory() as td:
+            sp = os.path.join(td, "ai_settings.json")
+            save_settings(
+                {
+                    "ai_config": {
+                        "enabled": True,
+                        "preset": "deepseek",
+                        "base_url": "https://api.deepseek.com/v1",
+                        "model": "deepseek-chat",
+                        "timeout": 30,
+                    }
+                },
+                path=sp,
+            )
+            loaded = load_settings(path=sp)
+            self.assertTrue(loaded["ai_config"]["enabled"])
+            self.assertEqual(loaded["ai_config"]["model"], "deepseek-chat")
+            self.assertEqual(loaded["ai_config"]["timeout"], 30)
 
 
 if __name__ == "__main__":

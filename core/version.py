@@ -3,7 +3,7 @@ import os
 import re
 import sys
 
-DEFAULT_VERSION = "2.5.0"
+DEFAULT_VERSION = "2.6.0"
 
 
 def _candidate_pyproject_paths():

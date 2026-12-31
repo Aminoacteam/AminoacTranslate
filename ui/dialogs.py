@@ -5,6 +5,7 @@ import sys
 
 import flet as ft
 
+from core.ai_postedit import AI_PRESETS, DEFAULT_AI_CONFIG, test_ai_connection
 from core.audio import (
     EDGE_TTS_AVAILABLE,
     SALOYE_NEURAL_VOICES,
@@ -43,12 +44,17 @@ from core.translate import (
     format_breakdown,
     import_custom_dict,
     is_saloye_style,
+    reassemble_reverse_breakdown,
+    reverse_breakdown,
     save_custom_dict,
     translate_breakdown,
 )
 
 _SOURCE_BADGE_MAP = {
     "dict": "词典",
+    "am_core": "阿语词典",
+    "sl_derived": "撒语派生",
+    "p2c": "离线转汉字",
     "punct": "标点",
     "ascii": "保留",
     "pinyin": "拼音",
@@ -63,6 +69,9 @@ def build_rules_dialog(
     initial_max_history: int,
     on_option_changed,
     on_max_history_changed,
+    ai_config: dict = None,
+    on_ai_config_changed=None,
+    notify=None,
 ) -> ft.AlertDialog:
     palette = get_palette()
 
@@ -86,6 +95,141 @@ def build_rules_dialog(
         on_select=lambda e: on_max_history_changed(max_history_dropdown.value),
     )
 
+    body_controls = [
+        ft.Text("设置会自动记住，调整规则后立即重译当前文本。", size=12, color=palette["muted"]),
+        _make_option_switch("reverse_word_order", "反转词语顺序"),
+        _make_option_switch("reverse_sentence_order", "反转句子顺序"),
+        _make_option_switch("keep_ascii", "保留英文与数字原样（不倒序）"),
+        _make_option_switch("auto_capitalize", "句首字母自动大写"),
+        _make_option_switch("trim_punct_space", "去掉中文标点后的多余空格"),
+        _make_option_switch("normalize_ascii_punct", "中文标点转为英文标点"),
+        _make_option_switch("pinyin_to_hanzi", "逆向还原自动拼音转汉字（离线解码）"),
+        ft.Divider(height=1, color=palette["divider"]),
+        max_history_dropdown,
+    ]
+
+    if ai_config is not None:
+        cfg = ai_config
+        ai_status_text = ft.Text(value="", size=11, color=palette["muted"])
+
+        def _notify_ai_change():
+            if on_ai_config_changed is not None:
+                on_ai_config_changed()
+
+        base_url_field = ft.TextField(
+            label="接口地址 (Base URL)",
+            value=cfg.get("base_url", DEFAULT_AI_CONFIG["base_url"]),
+            hint_text="如 http://localhost:11434/v1 或 https://api.deepseek.com/v1",
+            dense=True,
+            text_size=12,
+        )
+        model_field = ft.TextField(
+            label="模型名称 (Model)",
+            value=cfg.get("model", DEFAULT_AI_CONFIG["model"]),
+            hint_text="如 qwen2.5:3b / deepseek-chat / gpt-4o-mini",
+            dense=True,
+            text_size=12,
+        )
+        api_key_field = ft.TextField(
+            label="API Key（本地 Ollama 可留空）",
+            value=cfg.get("api_key", ""),
+            hint_text="也可通过环境变量 AMINOAC_AI_API_KEY 提供",
+            password=True,
+            can_reveal_password=True,
+            dense=True,
+            text_size=12,
+        )
+
+        def _sync_ai_fields(_=None):
+            cfg["base_url"] = (base_url_field.value or "").strip()
+            cfg["model"] = (model_field.value or "").strip()
+            cfg["api_key"] = (api_key_field.value or "").strip()
+            _notify_ai_change()
+
+        base_url_field.on_change = _sync_ai_fields
+        model_field.on_change = _sync_ai_fields
+        api_key_field.on_change = _sync_ai_fields
+
+        def _on_preset_select(e):
+            key = preset_dropdown.value
+            if key not in AI_PRESETS:
+                return
+            cfg["preset"] = key
+            preset = AI_PRESETS[key]
+            if preset["base_url"]:
+                base_url_field.value = preset["base_url"]
+                cfg["base_url"] = preset["base_url"]
+            if preset["model"]:
+                model_field.value = preset["model"]
+                cfg["model"] = preset["model"]
+            _notify_ai_change()
+            page.update()
+
+        preset_dropdown = ft.Dropdown(
+            label="服务预设",
+            value=cfg.get("preset", "ollama") if cfg.get("preset") in AI_PRESETS else "ollama",
+            options=[ft.dropdown.Option(key=k, text=v["label"]) for k, v in AI_PRESETS.items()],
+            dense=True,
+            text_size=12,
+            on_select=_on_preset_select,
+        )
+
+        async def _test_conn_click(_):
+            _sync_ai_fields()
+            ai_status_text.value = "正在测试连接..."
+            ai_status_text.color = get_palette()["primary"]
+            page.update()
+            try:
+                reply = await asyncio.to_thread(test_ai_connection, dict(cfg))
+                ai_status_text.value = f"✔ 连接成功（响应：{reply[:24]}）"
+                ai_status_text.color = get_palette()["primary"]
+            except Exception as exc:
+                ai_status_text.value = f"✘ {exc}"
+                ai_status_text.color = get_palette()["error"]
+            page.update()
+
+        ai_fields_col = ft.Column(
+            [
+                preset_dropdown,
+                base_url_field,
+                model_field,
+                api_key_field,
+                ft.Row(
+                    [
+                        ft.TextButton(
+                            content="测试连接",
+                            icon=ft.Icons.WIFI_TETHERING,
+                            on_click=_test_conn_click,
+                        ),
+                        ft.Container(ai_status_text, expand=True),
+                    ],
+                    spacing=6,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+            ],
+            spacing=8,
+            visible=bool(cfg.get("enabled", False)),
+        )
+
+        def _on_ai_toggle(e):
+            cfg["enabled"] = bool(e.control.value)
+            ai_fields_col.visible = cfg["enabled"]
+            _notify_ai_change()
+            page.update()
+
+        ai_switch = ft.Switch(
+            label="启用 AI 语境润色（阿/撒 → 中，OpenAI / Ollama）",
+            value=bool(cfg.get("enabled", False)),
+            on_change=_on_ai_toggle,
+        )
+        body_controls.extend(
+            [
+                ft.Divider(height=1, color=palette["divider"]),
+                ai_switch,
+                ai_fields_col,
+            ]
+        )
+
     return ft.AlertDialog(
         modal=False,
         title=ft.Row(
@@ -96,20 +240,12 @@ def build_rules_dialog(
             spacing=8,
         ),
         content=ft.Container(
-            width=380,
+            width=420,
+            height=460 if ai_config is not None else None,
             content=ft.Column(
-                [
-                    ft.Text("设置会自动记住，调整规则后立即重译当前文本。", size=12, color=palette["muted"]),
-                    _make_option_switch("reverse_word_order", "反转词语顺序"),
-                    _make_option_switch("reverse_sentence_order", "反转句子顺序"),
-                    _make_option_switch("keep_ascii", "保留英文与数字原样（不倒序）"),
-                    _make_option_switch("auto_capitalize", "句首字母自动大写"),
-                    _make_option_switch("trim_punct_space", "去掉中文标点后的多余空格"),
-                    _make_option_switch("normalize_ascii_punct", "中文标点转为英文标点"),
-                    ft.Divider(height=1, color=palette["divider"]),
-                    max_history_dropdown,
-                ],
+                body_controls,
                 spacing=6,
+                scroll=ft.ScrollMode.AUTO,
                 tight=True,
             ),
         ),
@@ -1313,11 +1449,24 @@ def show_breakdown_dialog(
     on_add_to_dict,
     copy_to_clipboard,
     notify,
+    reverse_mode: bool = False,
+    on_apply_text=None,
 ):
     palette = get_palette()
     saloye_mode = is_saloye_style(style)
-    rows = translate_breakdown(source_text, style, options=translation_options)
-    list_view = ft.ListView(height=300, spacing=6, padding=0)
+    if reverse_mode:
+        rows = reverse_breakdown(source_text, style, options=translation_options, top_k=5)
+    else:
+        rows = translate_breakdown(source_text, style, options=translation_options)
+    list_view = ft.ListView(height=280 if reverse_mode else 300, spacing=6, padding=0)
+    preview_text = ft.Text(
+        value=reassemble_reverse_breakdown(rows, style, options=translation_options) if reverse_mode else "",
+        size=13,
+        color=palette["primary"],
+        selectable=True,
+        max_lines=3,
+        overflow=ft.TextOverflow.ELLIPSIS,
+    )
 
     async def _copy_md(_):
         if not rows:
@@ -1329,9 +1478,10 @@ def show_breakdown_dialog(
         if not rows:
             notify("暂无可导出的对照内容")
             return
+        prefix = "reverse_" if reverse_mode else ""
         save_path = await file_picker.save_file(
             dialog_title="导出逐词对照表",
-            file_name="saloye_breakdown.md" if saloye_mode else "aminoac_breakdown.md",
+            file_name=f"{prefix}{'saloye' if saloye_mode else 'aminoac'}_breakdown.md",
             file_type=ft.FilePickerFileType.CUSTOM,
             allowed_extensions=["md", "txt"],
         )
@@ -1342,11 +1492,20 @@ def show_breakdown_dialog(
             notify(f"对照表已导出：{os.path.basename(save_path)}")
         except Exception as exc:
             notify(f"导出对照表失败：{exc}", is_error=True)
+
+    def _apply_click(_):
+        if on_apply_text is not None:
+            assembled = reassemble_reverse_breakdown(rows, style, options=translation_options)
+            page.pop_dialog()
+            on_apply_text(assembled)
+
     for row in rows:
+        if row.get("is_newline"):
+            continue
         src_tag = _SOURCE_BADGE_MAP.get(row["source"], row["source"])
         pos_tag = row.get("pos_label", "") if saloye_mode else ""
 
-        def _add(_, word=row["word"]):
+        def _add(_, word=row["result"] if reverse_mode else row["word"]):
             page.pop_dialog()
             on_add_to_dict(word)
 
@@ -1369,76 +1528,178 @@ def show_breakdown_dialog(
                 )
             )
 
+        res_text = ft.Text(row["result"], size=13, color=palette["primary"], expand=2)
+        row_controls = [
+            ft.Row(
+                [
+                    ft.Text(row["word"], size=13, weight=ft.FontWeight.W_600, color=palette["text"], expand=2),
+                    ft.Text(row["pinyin"], size=12, color=palette["muted"], expand=2),
+                    res_text,
+                    ft.Row(badge_controls, spacing=4),
+                    ft.IconButton(
+                        icon=ft.Icons.ADD_CIRCLE_OUTLINE,
+                        icon_size=18,
+                        icon_color=palette["muted"],
+                        tooltip="添加到自定义词典",
+                        visible=row["source"] != "punct",
+                        on_click=_add,
+                    ),
+                ],
+                spacing=6,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            )
+        ]
+
+        # 逆向模式下为存在多候选的词渲染可点击备选胶囊
+        cands = row.get("candidates") or []
+        if reverse_mode and len(cands) > 1:
+            chip_boxes: list[tuple[str, ft.Container, ft.Text]] = []
+
+            def _refresh_chips(active_val: str, boxes=chip_boxes, r_obj=row, r_txt=res_text):
+                r_obj["result"] = active_val
+                r_txt.value = active_val
+                for cand_val, box, lbl in boxes:
+                    is_sel = cand_val == active_val
+                    box.bgcolor = palette["primary_soft"] if is_sel else palette["surface"]
+                    box.border = ft.Border.all(1, palette["primary"] if is_sel else palette["border"])
+                    lbl.color = palette["primary"] if is_sel else palette["text"]
+                    lbl.weight = ft.FontWeight.W_600 if is_sel else ft.FontWeight.W_400
+                preview_text.value = reassemble_reverse_breakdown(
+                    rows, style, options=translation_options
+                )
+                page.update()
+
+            chip_widgets = [ft.Text("备选：", size=11, color=palette["muted"])]
+            for cand in cands:
+                is_sel = cand == row["result"]
+                lbl = ft.Text(
+                    cand,
+                    size=11,
+                    color=palette["primary"] if is_sel else palette["text"],
+                    weight=ft.FontWeight.W_600 if is_sel else ft.FontWeight.W_400,
+                )
+                box = ft.Container(
+                    content=lbl,
+                    bgcolor=palette["primary_soft"] if is_sel else palette["surface"],
+                    border=ft.Border.all(1, palette["primary"] if is_sel else palette["border"]),
+                    border_radius=10,
+                    padding=ft.Padding.symmetric(horizontal=8, vertical=2),
+                    ink=True,
+                    on_click=lambda e, v=cand, fn=_refresh_chips: fn(v),
+                )
+                chip_boxes.append((cand, box, lbl))
+                chip_widgets.append(box)
+            row_controls.append(ft.Row(chip_widgets, spacing=4, wrap=True))
+
         list_view.controls.append(
             ft.Container(
                 bgcolor=palette["bg"],
                 border=ft.Border.all(1, palette["border"]),
                 border_radius=6,
                 padding=ft.Padding.symmetric(horizontal=10, vertical=6),
-                content=ft.Row(
-                    [
-                        ft.Text(row["word"], size=13, weight=ft.FontWeight.W_600, color=palette["text"], expand=2),
-                        ft.Text(row["pinyin"], size=12, color=palette["muted"], expand=2),
-                        ft.Text(row["result"], size=13, color=palette["primary"], expand=2),
-                        ft.Row(badge_controls, spacing=4),
-                        ft.IconButton(
-                            icon=ft.Icons.ADD_CIRCLE_OUTLINE,
-                            icon_size=18,
-                            icon_color=palette["muted"],
-                            tooltip="添加到自定义词典",
-                            visible=row["source"] != "punct",
-                            on_click=_add,
-                        ),
-                    ],
-                    spacing=6,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
+                content=ft.Column(row_controls, spacing=4, tight=True),
             )
         )
 
+    col_items = [
+        ft.Row(
+            [
+                ft.Text(
+                    "外文原词" if reverse_mode else "分词",
+                    size=12,
+                    weight=ft.FontWeight.W_600,
+                    color=palette["muted"],
+                    expand=2,
+                ),
+                ft.Text(
+                    ("IPA / 拼音" if saloye_mode else "还原拼音") if reverse_mode else ("宽式 IPA" if saloye_mode else "拼音"),
+                    size=12,
+                    weight=ft.FontWeight.W_600,
+                    color=palette["muted"],
+                    expand=2,
+                ),
+                ft.Text(
+                    "译文" if reverse_mode else "结果",
+                    size=12,
+                    weight=ft.FontWeight.W_600,
+                    color=palette["muted"],
+                    expand=2,
+                ),
+                ft.Text("来源", size=12, weight=ft.FontWeight.W_600, color=palette["muted"]),
+                ft.Container(width=32),
+            ],
+            spacing=6,
+        ),
+        ft.Divider(height=1, color=palette["divider"]),
+        list_view,
+    ]
+    if reverse_mode:
+        col_items.extend(
+            [
+                ft.Divider(height=1, color=palette["divider"]),
+                ft.Container(
+                    bgcolor=palette["bg"],
+                    border=ft.Border.all(1, palette["border"]),
+                    border_radius=6,
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=6),
+                    content=ft.Column(
+                        [
+                            ft.Text(
+                                "点击任意词条的备选胶囊即可替换，实时预览：",
+                                size=11,
+                                color=palette["muted"],
+                            ),
+                            preview_text,
+                        ],
+                        spacing=2,
+                        tight=True,
+                    ),
+                ),
+            ]
+        )
+
+    actions = [
+        ft.TextButton(
+            content="复制表格",
+            icon=ft.Icons.CONTENT_COPY,
+            on_click=_copy_md,
+        ),
+        ft.TextButton(
+            content="导出对照表",
+            icon=ft.Icons.FILE_DOWNLOAD,
+            on_click=_export_click,
+        ),
+        ft.TextButton(content="关闭", on_click=lambda _: page.pop_dialog()),
+    ]
+    if reverse_mode and on_apply_text is not None and rows:
+        actions.insert(
+            0,
+            ft.Button(
+                content="应用到译文",
+                icon=ft.Icons.CHECK,
+                bgcolor=palette["primary"],
+                color="#FFFFFF",
+                on_click=_apply_click,
+            ),
+        )
+
+    dialog_title = (
+        f"逆向逐词对照与多候选（{len(rows)} 项）" if reverse_mode else f"逐词对照（{len(rows)} 项）"
+    )
     page.show_dialog(
         ft.AlertDialog(
             title=ft.Row(
                 [
                     ft.Icon(ft.Icons.FORMAT_LIST_BULLETED, color=palette["primary"], size=20),
-                    ft.Text(f"逐词对照（{len(rows)} 项）", size=18, weight=ft.FontWeight.W_600),
+                    ft.Text(dialog_title, size=18, weight=ft.FontWeight.W_600),
                 ],
                 spacing=8,
             ),
             content=ft.Container(
-                width=580,
-                content=ft.Column(
-                    [
-                        ft.Row(
-                            [
-                                ft.Text("分词", size=12, weight=ft.FontWeight.W_600, color=palette["muted"], expand=2),
-                                ft.Text("宽式 IPA" if saloye_mode else "拼音", size=12, weight=ft.FontWeight.W_600, color=palette["muted"], expand=2),
-                                ft.Text("结果", size=12, weight=ft.FontWeight.W_600, color=palette["muted"], expand=2),
-                                ft.Text("来源", size=12, weight=ft.FontWeight.W_600, color=palette["muted"]),
-                                ft.Container(width=32),
-                            ],
-                            spacing=6,
-                        ),
-                        ft.Divider(height=1, color=palette["divider"]),
-                        list_view,
-                    ],
-                    spacing=8,
-                    tight=True,
-                ),
+                width=620 if reverse_mode else 580,
+                content=ft.Column(col_items, spacing=8, tight=True),
             ),
-            actions=[
-                ft.TextButton(
-                    content="复制表格",
-                    icon=ft.Icons.CONTENT_COPY,
-                    on_click=_copy_md,
-                ),
-                ft.TextButton(
-                    content="导出对照表",
-                    icon=ft.Icons.FILE_DOWNLOAD,
-                    on_click=_export_click,
-                ),
-                ft.TextButton(content="关闭", on_click=lambda _: page.pop_dialog()),
-            ],
+            actions=actions,
             actions_alignment=ft.MainAxisAlignment.END,
         )
     )

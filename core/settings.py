@@ -2,6 +2,7 @@
 import json
 import os
 
+from .ai_postedit import DEFAULT_AI_CONFIG, normalize_ai_config
 from .history import HISTORY_DIR
 from .translate import DEFAULT_TRANSLATION_OPTIONS
 
@@ -17,6 +18,7 @@ DEFAULT_SETTINGS = {
     "mode": "to_aminoac",
     "max_history": 20,
     "options": dict(DEFAULT_TRANSLATION_OPTIONS),
+    "ai_config": dict(DEFAULT_AI_CONFIG),
     "tts_voice_id": None,
     "tts_rate": 160,
     "tts_reverse": True,
@@ -30,6 +32,7 @@ def load_settings(path: str = None) -> dict:
     target = path or SETTINGS_FILE
     merged = dict(DEFAULT_SETTINGS)
     merged["options"] = dict(DEFAULT_TRANSLATION_OPTIONS)
+    merged["ai_config"] = dict(DEFAULT_AI_CONFIG)
 
     if not os.path.exists(target):
         return merged
@@ -57,6 +60,8 @@ def load_settings(path: str = None) -> dict:
             merged["options"].update(
                 {k: bool(v) for k, v in raw["options"].items() if k in DEFAULT_TRANSLATION_OPTIONS}
             )
+        if isinstance(raw.get("ai_config"), dict):
+            merged["ai_config"] = normalize_ai_config(raw["ai_config"])
         # 兼容旧版配置：无 source_lang/target_lang 时从 mode 与 tone_style 迁移
         if "source_lang" not in raw and "target_lang" not in raw:
             was_saloye = merged.get("tone_style") == "撒罗耶语"
